@@ -1,0 +1,25 @@
+[project]
+name = "twiggy-genie"
+version = "0.1.0"
+description = "Twiggy Genie food-ordering commerce API, MCP server, and Gemini agent."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic==1.20.1",
+    "fastapi==0.168.4",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "psycopg[binary]==3.3.10",
+    "python-dotenv==1.2.4",
+    "sqlalchemy==2.1.10",
+    "uvicorn[standard]==0.58.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx==0.29.0",
+    "pytest==9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

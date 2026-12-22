@@ -1,0 +1,72 @@
+# Twiggy Genie
+
+## Overview
+
+Twiggy Genie is an AI-powered food-ordering system comprising:
+- A **Commerce REST API** (`/backend`) built with FastAPI, SQLAlchemy 2.x, Pydantic v2, and PostgreSQL.
+- An **MCP Server** (`/mcp_server`) exposing tools backed directly by the shared commerce service layer.
+- A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
+- A **Next.js Web Client** (`/genie`) in TypeScript.
+
+_Status: Phase 1 complete (scaffolding, dataset audit, SQLAlchemy models, Alembic migration, idempotent seed, `/health`, and tests). Commerce endpoints, auth, MCP server, agent, frontend, and evals are pending._
+
+## Quick start
+
+1. Copy `.env.example` to `.env` and fill in database credentials (and API keys in later phases):
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. Start PostgreSQL 16 (requires Docker):
+   ```powershell
+   docker compose up -d
+   ```
+3. Create the Python 3.12 environment and install pinned dependencies:
+   ```powershell
+   uv venv --python 3.12 .venv
+   uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+   ```
+4. Apply database migrations:
+   ```powershell
+   .venv\Scripts\alembic.exe upgrade head
+   ```
+5. Seed the catalog idempotently (safe to run multiple times):
+   ```powershell
+   .venv\Scripts\python.exe -m data.seed
+   .venv\Scripts\python.exe -m data.seed
+   ```
+   Expected output: `Seed complete: 120 restaurants, 3000 dishes.`
+6. Run the FastAPI server and check `/health`:
+   ```powershell
+   .venv\Scripts\uvicorn.exe backend.main:app --reload
+   # GET http://127.0.0.1:8000/health -> {"status":"ok","environment":"development"}
+   ```
+7. Run tests:
+   ```powershell
+   .venv\Scripts\pytest.exe -v
+   ```
+
+### Dataset documentation
+
+- Field summary: [data/FIELDS.md](./data/FIELDS.md)
+- Prompt-injection catalog examples: [data/injection_examples.md](./data/injection_examples.md)
+
+## Test token
+
+_To be documented once authentication / dev test token provisioning is implemented._
+
+## Connect an MCP client
+
+_To be documented once the MCP server entrypoint and tool definitions are implemented._
+
+## Evals
+
+_To be documented once `/evals` is implemented (target: run at least 25 of the 40 intents in `intents.json` end-to-end)._
+
+## Architecture
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for components, data model, ETA formula, order lifecycle, confirmation flow, guardrail layers, and assumptions.
+
+## Known limitations
+
+- Docker is not installed on the current development machine, so `docker compose up` and live PostgreSQL execution of `alembic upgrade head` / `data/seed.py` could not be verified locally yet. Offline PostgreSQL DDL generation and SQLite runtime tests are verified.
+- Only Phase 1 scaffolding (`/health`, schema, migrations, seed) is implemented so far.

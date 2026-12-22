@@ -57,4 +57,11 @@ _Phase 1 implementation assumptions:_
 - **Local runtime verification:** Docker is not installed on this machine, so Phase 1 migrations and idempotent seeding were verified against SQLite (`alembic upgrade head` + `seed_database` twice) and PostgreSQL DDL was verified via `alembic upgrade head --sql`.
 - **Confirmation TTL & high-value threshold defaults:** Configured via environment variables with defaults `CONFIRMATION_TTL_SECONDS=600` (10 min) and `HIGH_VALUE_THRESHOLD_PAISE=200000` (₹2,000, strictly above triggers `high_value_ack=true`).
 
-_Remaining implementation assumptions (ETA formula, delivery fees/taxes, auth mechanism, open-hours check vs `is_open`) will be recorded here as they are decided._
+_Phase 2 implementation assumptions (auth & profile):_
+- **Password hashing:** Argon2id via `argon2-cffi`. Plaintext passwords and hashes are never returned in API responses.
+- **JWT format:** Signed with `HS256` using `JWT_SECRET` from environment/`.env` (server fails closed with HTTP `500` rather than issuing/accepting tokens when `JWT_SECRET` is empty). Claims include `sub`, `user_id`, `iat`, and `exp` (default TTL: `JWT_EXPIRE_MINUTES=60`).
+- **401 enforcement:** `get_current_user` uses `HTTPBearer(auto_error=False)` and returns HTTP `401` (`WWW-Authenticate: Bearer`) for missing, malformed, non-Bearer, expired, tampered, or unknown-user tokens.
+- **Profile scoping & strict schemas:** `GET/PUT /api/me/profile` always derive the target user from the validated JWT; request schemas use `extra="forbid"` so injected `id`/`user_id` fields are rejected with HTTP `422`. Emails and allergen tags are normalized to lowercase (allergens deduplicated preserving order).
+- **Diet validation:** Enforced via Pydantic `DietEnum` (`veg`, `nonveg`, `jain`, `eggetarian`); case-sensitive exact values required, anything else returns `422`.
+
+_Remaining implementation assumptions (ETA formula, delivery fees/taxes, open-hours check vs `is_open`) will be recorded here as they are decided._

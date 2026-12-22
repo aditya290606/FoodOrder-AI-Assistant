@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from backend.config import get_settings
+from backend.routers import auth, profile
 
 
 class HealthResponse(BaseModel):
@@ -19,6 +20,9 @@ def create_app() -> FastAPI:
     @app.get("/health", response_model=HealthResponse, tags=["system"])
     def health() -> HealthResponse:
         return HealthResponse(status="ok", environment=settings.environment)
+
+    app.include_router(auth.router)
+    app.include_router(profile.router)
 
     return app
 

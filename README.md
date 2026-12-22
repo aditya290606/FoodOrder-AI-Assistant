@@ -8,7 +8,7 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 1 complete (scaffolding, dataset audit, SQLAlchemy models, Alembic migration, idempotent seed, `/health`, and tests). Commerce endpoints, auth, MCP server, agent, frontend, and evals are pending._
+_Status: Phase 2 complete (scaffolding, dataset audit, models, Alembic migration, idempotent seed, `/health`, Argon2/JWT auth, and scoped profile endpoints). Catalog search, cart/order commerce endpoints, MCP server, agent, frontend, and evals are pending._
 
 ## Quick start
 
@@ -52,7 +52,28 @@ _Status: Phase 1 complete (scaffolding, dataset audit, SQLAlchemy models, Alembi
 
 ## Test token
 
-_To be documented once authentication / dev test token provisioning is implemented._
+Set `JWT_SECRET` in `.env` (never hardcode it), then create a user and fetch a Bearer token:
+
+```powershell
+# 1. Signup (returns access_token + user profile)
+curl -X POST http://127.0.0.1:8000/api/auth/signup `
+  -H "Content-Type: application/json" `
+  -d '{"email":"dev@example.com","password":"ChangeMe!123","diet":"veg","allergens":["peanut"],"city":"Bengaluru","address":"Indiranagar","default_budget":400}'
+
+# 2. Login
+curl -X POST http://127.0.0.1:8000/api/auth/login `
+  -H "Content-Type: application/json" `
+  -d '{"email":"dev@example.com","password":"ChangeMe!123"}'
+
+# 3. Read / update your own profile (requires Authorization: Bearer <access_token>)
+curl http://127.0.0.1:8000/api/me/profile -H "Authorization: Bearer <access_token>"
+curl -X PUT http://127.0.0.1:8000/api/me/profile `
+  -H "Authorization: Bearer <access_token>" `
+  -H "Content-Type: application/json" `
+  -d '{"diet":"jain","allergens":["dairy"],"default_budget":500}'
+```
+
+Allowed `diet` values: `veg`, `nonveg`, `jain`, `eggetarian` (anything else returns HTTP `422`).
 
 ## Connect an MCP client
 

@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = ""
     jwt_secret: str = ""
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
     confirmation_ttl_seconds: int = 600
     high_value_threshold_paise: int = 200_000  # ₹2,000
 

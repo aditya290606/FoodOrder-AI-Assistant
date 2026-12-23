@@ -48,6 +48,8 @@ class LLMTurnResult:
 
     text: str = ""
     tool_calls: list[ToolCallRequest] = field(default_factory=list)
+    prompt_tokens: int = 0
+    output_tokens: int = 0
 
 
 @dataclass(slots=True)
@@ -176,7 +178,7 @@ def _make_gemini_step_fn(settings: Settings) -> LLMStepFn:
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,
             tools=[_mcp_tools_to_gemini_tool(tools)],
-            temperature=0.2,
+            temperature=settings.gemini_temperature,
         )
         response = await client.aio.models.generate_content(
             model=model_name,
@@ -196,7 +198,15 @@ def _make_gemini_step_fn(settings: Settings) -> LLMStepFn:
                 if fc is not None:
                     args = dict(fc.args) if fc.args else {}
                     tool_calls.append(ToolCallRequest(name=fc.name, arguments=args))
-        return LLMTurnResult(text="".join(text_parts), tool_calls=tool_calls)
+        usage = getattr(response, "usage_metadata", None)
+        prompt_tokens = int(getattr(usage, "prompt_token_count", 0) or 0)
+        output_tokens = int(getattr(usage, "candidates_token_count", 0) or 0)
+        return LLMTurnResult(
+            text="".join(text_parts),
+            tool_calls=tool_calls,
+            prompt_tokens=prompt_tokens,
+            output_tokens=output_tokens,
+        )
 
     return _step
 
@@ -217,6 +227,7 @@ async def run_agent_stream(
     settings: Settings | None = None,
     llm_step: LLMStepFn | None = None,
     max_tool_calls: int | None = None,
+    usage_accumulator: dict[str, int] | None = None,
 ) -> AsyncIterator[AgentSSEEvent]:
     """Run one agent turn against the MCP server and yield SSE events.
 
@@ -266,6 +277,9 @@ async def run_agent_stream(
 
     for _round in range(max_rounds):
         turn = await step_fn(system_prompt, prior_history, tools, transcript)
+        if usage_accumulator is not None:
+            usage_accumulator["prompt_tokens"] = usage_accumulator.get("prompt_tokens", 0) + int(turn.prompt_tokens)
+            usage_accumulator["output_tokens"] = usage_accumulator.get("output_tokens", 0) + int(turn.output_tokens)
 
         if turn.text and not turn.tool_calls:
             for chunk in _chunk_text(turn.text):

@@ -201,7 +201,17 @@ npx @modelcontextprotocol/inspector --config mcp-inspector.json --server twiggy-
 
 ## Evals
 
-_To be documented once `/evals` is implemented (target: run at least 25 of the 40 intents in `intents.json` end-to-end)._
+End-to-end evals (M6) run 25 intents from `data/raw/intents.json` (saved verbatim in [evals/intents_selected.json](./evals/intents_selected.json)) through `POST /api/eval/token` → Gemini agent → `/mcp` → service layer → DB → simulated `POST /api/agent/confirm`.
+
+Run:
+
+```powershell
+python -m evals.run_evals
+# Optional model override (e.g. if GEMINI_MODEL in .env is not yet set to an API model ID):
+python -m evals.run_evals --model gemini-2.5-flash
+```
+
+Outputs: [evals/results.json](./evals/results.json) and [evals/RESULTS.md](./evals/RESULTS.md). First real run (`gemini-2.5-flash`, seed `42`, temperature `0.2`): `4 / 25` passed (`16.0%`), `0` DB-verified constraint violations — see [evals/RESULTS.md](./evals/RESULTS.md) for the exact failure breakdown (`thought_signature` replay bug in `agent/loop.py` and free-tier `429 RESOURCE_EXHAUSTED` quota limits).
 
 ## Architecture
 

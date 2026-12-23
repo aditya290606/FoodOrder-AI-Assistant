@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     gemini_api_key: str = ""
     gemini_model: str = ""
+    gemini_temperature: float = 0.2
+    gemini_input_cost_per_million: float = 0.10
+    gemini_output_cost_per_million: float = 0.40
     mcp_url: str = "http://127.0.0.1:8000/mcp"
     max_agent_tool_calls: int = 8
     jwt_secret: str = ""

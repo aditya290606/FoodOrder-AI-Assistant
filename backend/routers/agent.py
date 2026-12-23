@@ -3,21 +3,57 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
 from agent.loop import LLMStepFn, run_agent_stream
 from agent.mcp_client import MCPHttpClient
 from backend.config import Settings, get_settings
+from backend.db import get_db
 from backend.deps import get_current_user
 from backend.models import User
-from backend.schemas import AgentChatRequest
+from backend.schemas import AgentChatRequest, OrderRead, PlaceOrderRequest
+from backend.services.confirmations import ConfirmationError, place_order
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 _bearer_scheme = HTTPBearer(auto_error=False)
+
+_CONFIRM_STATUS_MAP: dict[str, int] = {
+    "NOT_FOUND": status.HTTP_404_NOT_FOUND,
+    "EXPIRED": status.HTTP_409_CONFLICT,
+    "ALREADY_USED": status.HTTP_409_CONFLICT,
+    "CART_CHANGED": status.HTTP_409_CONFLICT,
+    "RESTAURANT_CLOSED": status.HTTP_409_CONFLICT,
+    "SAFETY_VIOLATION": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "HIGH_VALUE_ACK_REQUIRED": status.HTTP_422_UNPROCESSABLE_CONTENT,
+}
 
 
 def get_agent_llm_step() -> LLMStepFn | None:
     """Dependency hook allowing tests to inject a mocked LLM step."""
     return None
+
+
+@router.post("/confirm", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
+def confirm_order_directly(
+    payload: PlaceOrderRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> OrderRead:
+    # This endpoint is the ONLY UI path that places an order; it bypasses the
+    # LLM agent entirely and calls `place_order` directly with the user's JWT.
+    try:
+        return place_order(
+            db,
+            current_user,
+            payload.confirmation_id,
+            settings=settings,
+        )
+    except ConfirmationError as exc:
+        raise HTTPException(
+            status_code=_CONFIRM_STATUS_MAP.get(exc.code, status.HTTP_400_BAD_REQUEST),
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
 
 
 @router.post("/chat")

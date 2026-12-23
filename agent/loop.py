@@ -381,16 +381,37 @@ async def run_agent_stream(
                     "latency_ms": result.latency_ms,
                 },
             )
-            yield AgentSSEEvent(
-                event="tool_result",
-                data={
-                    "name": req.name,
-                    "ok": result.ok,
-                    "summary": result.summary,
-                    "timestamp": result.timestamp,
-                    "latency_ms": result.latency_ms,
-                },
-            )
+            tool_result_data: dict[str, Any] = {
+                "name": req.name,
+                "ok": result.ok,
+                "summary": result.summary,
+                "timestamp": result.timestamp,
+                "latency_ms": result.latency_ms,
+            }
+            if req.name == "preview_order" and result.ok and result.payload.get("data"):
+                p = result.payload["data"]
+                tool_result_data["preview"] = {
+                    "confirmation_id": p.get("confirmation_id"),
+                    "restaurant_name": p.get("restaurant_name"),
+                    "items": [
+                        {
+                            "dish_id": item.get("dish_id"),
+                            "name": item.get("name"),
+                            "quantity": item.get("quantity"),
+                            "line_total_paise": item.get("line_total_paise"),
+                        }
+                        for item in (p.get("items") or [])
+                    ],
+                    "subtotal_paise": p.get("subtotal_paise"),
+                    "tax_paise": p.get("tax_paise"),
+                    "delivery_fee_paise": p.get("delivery_fee_paise"),
+                    "total_paise": p.get("total_paise"),
+                    "eta_minutes": p.get("eta_minutes"),
+                    "expires_at": p.get("expires_at"),
+                    "budget_exceeded": bool(p.get("budget_exceeded", False)),
+                    "warnings": list(p.get("warnings") or []),
+                }
+            yield AgentSSEEvent(event="tool_result", data=tool_result_data)
             executed_call_records.append({"name": req.name, "args": call_args})
             pending_responses.append({"name": req.name, "response": result.payload})
 

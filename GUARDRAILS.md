@@ -24,4 +24,5 @@ Every guardrail below is enforced in **backend/service code** (not only in promp
 | **Agent explicit ask-vs-act clarification rules** | `agent/clarification.py` (`should_ask_clarifying_question`) | `test_should_ask_clarifying_question_8_cases` |
 | **Agent 8-tool-call limit per message & logging** | `agent/loop.py` (`run_agent_stream`), `agent/mcp_client.py` (`call_tool`) | `test_agent_8_tool_call_limit_enforced` |
 | **Agent `place_order` UI-confirmation gate** | `agent/loop.py` (`run_agent_stream` blocks `place_order` and pins `ui_confirmation_id`) | `test_agent_blocks_place_order_without_ui_confirmation_id` |
+| **Direct UI confirm endpoint bypasses LLM agent** | `backend/routers/agent.py` (`POST /api/agent/confirm` calls `place_order` directly) | `test_agent_confirm_endpoint_places_order_directly_bypassing_agent` |
 | **Guardrails doc integrity** | `GUARDRAILS.md` | `test_guardrails_md_references_only_real_tests` |

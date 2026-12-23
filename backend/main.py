@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.routing import BaseRoute, Match
@@ -77,6 +78,15 @@ def create_app(
         title="Twiggy Genie Commerce API",
         version="0.1.0",
         lifespan=lifespan,
+    )
+
+    allowed_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])

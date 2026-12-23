@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://twiggy:twiggy_dev_password@localhost:5432/twiggy_genie"
     environment: str = "development"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     gemini_api_key: str = ""
     gemini_model: str = ""
     mcp_url: str = "http://127.0.0.1:8000/mcp"

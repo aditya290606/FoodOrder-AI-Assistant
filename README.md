@@ -8,7 +8,7 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 6a complete (commerce API, auth/profile, search/menus/ETA, carts, order lifecycle/simulator, eval token, Streamable HTTP MCP server at `/mcp`, strict confirmation-gated ordering, guardrails/injection tests, and Gemini SSE agent backend at `POST /api/agent/chat`). Next.js frontend (`/genie`) and end-to-end evals (`/evals`) are pending._
+_Status: Phase 6b complete (commerce API, auth/profile, search/menus/ETA, carts, order lifecycle/simulator, eval token, Streamable HTTP MCP server at `/mcp`, strict confirmation-gated ordering, guardrails/injection tests, Gemini SSE agent backend, and Next.js web app in `/genie`). End-to-end evals (`/evals`) and live Postgres/Gemini deployment checks are pending._
 
 ## Quick start
 
@@ -40,10 +40,18 @@ _Status: Phase 6a complete (commerce API, auth/profile, search/menus/ETA, carts,
    .venv\Scripts\uvicorn.exe backend.main:app --reload
    # GET http://127.0.0.1:8000/health -> {"status":"ok","environment":"development"}
    ```
-7. Run tests:
+7. Run backend tests:
    ```powershell
    .venv\Scripts\pytest.exe -v
    ```
+8. Run the Next.js frontend (`/genie`):
+   ```powershell
+   npm --prefix genie install
+   npm --prefix genie run dev
+   # Open http://localhost:3000 (redirects to /chat; /login, /signup, /profile available)
+   npm --prefix genie run test
+   ```
+   Optional: copy `genie/.env.local.example` to `genie/.env.local` and set `NEXT_PUBLIC_API_BASE_URL` (default `http://127.0.0.1:8000`).
 
 ### Dataset documentation
 

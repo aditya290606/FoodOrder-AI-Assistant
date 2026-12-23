@@ -368,3 +368,43 @@ def test_agent_blocks_place_order_without_ui_confirmation_id(agent_env) -> None:
     assert len(ok_results) == 1 and ok_results[0]["ok"] is True
     with session_factory() as session:
         assert session.scalar(select(func.count()).select_from(Order)) == 1
+
+
+def test_agent_confirm_endpoint_places_order_directly_bypassing_agent(agent_env) -> None:
+    client, _, session_factory, test_settings = agent_env
+    user_id, token = _signup(client, "uiconfirm@example.com", diet="nonveg")
+
+    # Unauthenticated -> 401
+    assert client.post("/api/agent/confirm", json={"confirmation_id": "x"}).status_code == 401
+
+    with session_factory() as session:
+        user = session.get(User, user_id)
+        assert user is not None
+        dish = session.scalar(
+            select(Dish)
+            .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+            .where(Restaurant.is_open.is_(True))
+            .limit(1)
+        )
+        assert dish is not None
+        add_to_cart(session, user, dish.id, 1)
+        prev = preview_order(session, user, settings=test_settings)
+        conf_id = prev.confirmation_id
+
+    # Direct UI confirm succeeds without calling the LLM agent
+    res = client.post(
+        "/api/agent/confirm",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"confirmation_id": conf_id},
+    )
+    assert res.status_code == 201
+    assert res.json()["status"] == "placed"
+
+    # Second confirm with same ID fails with ALREADY_USED
+    dup = client.post(
+        "/api/agent/confirm",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"confirmation_id": conf_id},
+    )
+    assert dup.status_code == 409
+    assert dup.json()["detail"]["code"] == "ALREADY_USED"

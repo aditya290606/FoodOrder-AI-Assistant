@@ -8,7 +8,8 @@ _Placeholder design document. Sections will be filled in and kept accurate as ea
 - **MCP Server (`/mcp_server`)**: Official MCP Python SDK (`mcp` / `FastMCP`) served over **Streamable HTTP** at `/mcp` and **mounted directly inside the FastAPI app** via `_ExactMCPRoute` (no trailing-slash `307` redirect on `/mcp`). Wrapped in `BearerAuthMCPMiddleware`, which validates the JWT and binds `user_id` via `ContextVar` before any MCP request runs. Every tool calls the exact same `backend/services/*` functions as REST.
 - **Database**: PostgreSQL 16 (`docker-compose.yml` locally, Neon in production); SQLite fallback supported for unit tests.
 - **Gemini Agent (`/agent`)**: Tool-calling loop (`agent/loop.py`) using the `google-genai` SDK (`GEMINI_MODEL`, `GEMINI_API_KEY` from env), static system prompt (`agent/prompts/system.md`), explicit ask-vs-act rules (`agent/clarification.py`), and Streamable HTTP MCP client (`agent/mcp_client.py`) connected to `/mcp` as a real client. Exposed via SSE at `POST /api/agent/chat`.
-- **Planned**: Next.js TypeScript frontend (`/genie`) and end-to-end evals (`/evals`).
+- **Web Client (`/genie`)**: Next.js (App Router, TypeScript, Tailwind CSS) with `/login`, `/signup`, `/profile`, and `/chat` (streaming chat panel, live tool trace panel, auto-refreshing cart panel, and `PreviewCard`). The `Confirm` button posts `confirmation_id` directly to `POST /api/agent/confirm`, which calls `place_order` bypassing the LLM agent.
+- **Planned**: End-to-end evals (`/evals`).
 
 ## Data model
 

@@ -23,7 +23,24 @@ Dataset IDs (`R001`–`R120`, `D0001`–`D3000`) are preserved as-is.
 
 ## ETA formula
 
-_TBD: `prep_minutes` + travel time from restaurant (`lat`, `lng`) to user address coordinates. Record exact distance formula, average speed, minimum/rounding rules, and default address handling under **Assumptions** once finalized._
+Implemented in `backend/services/catalog.py` (`haversine_km`, `compute_eta_minutes`, `resolve_user_coordinates`):
+
+```text
+travel_minutes = distance_km * MINUTES_PER_KM
+eta_minutes    = round(prep_time_minutes + travel_minutes)
+```
+
+- **`MINUTES_PER_KM`:** `4.0` (configured in `backend/config.py`, overridable via env var `MINUTES_PER_KM`). Example: `prep = 20 min`, `distance = 3 km` → `20 + 3 * 4 = 32 min`.
+- **Distance:** Haversine great-circle formula (Earth radius `6371.0 km`) between the user's `(lat, lng)` and the restaurant's `(lat, lng)`.
+- **`prep_time_minutes`:** Mean `prep_minutes` across the restaurant's dishes (rounded to nearest integer) for catalog search and menu display.
+- **Fallback coordinates:** When explicit `user_lat`/`user_lng` are not supplied, distance is measured from the default city-center centroid (computed as the mean `lat`/`lng` of the 20 seeded restaurants per city):
+  - Bengaluru: `(12.96801, 77.58710)`
+  - Chennai: `(13.06893, 80.27467)`
+  - Delhi: `(28.62248, 77.21457)`
+  - Hyderabad: `(17.38923, 78.48036)`
+  - Mumbai: `(19.05897, 72.87822)`
+  - Pune: `(18.51159, 73.87447)`
+- **Cross-city search fallback:** If a user searches a city different from `user.city` without explicit `user_lat`/`user_lng`, the restaurant's city center is used so ETAs remain realistic intra-city estimates rather than inter-city flights.
 
 ## Order lifecycle
 
@@ -64,4 +81,16 @@ _Phase 2 implementation assumptions (auth & profile):_
 - **Profile scoping & strict schemas:** `GET/PUT /api/me/profile` always derive the target user from the validated JWT; request schemas use `extra="forbid"` so injected `id`/`user_id` fields are rejected with HTTP `422`. Emails and allergen tags are normalized to lowercase (allergens deduplicated preserving order).
 - **Diet validation:** Enforced via Pydantic `DietEnum` (`veg`, `nonveg`, `jain`, `eggetarian`); case-sensitive exact values required, anything else returns `422`.
 
-_Remaining implementation assumptions (ETA formula, delivery fees/taxes, open-hours check vs `is_open`) will be recorded here as they are decided._
+_Phase 3a implementation assumptions (commerce read paths):_
+- **Closed restaurants:** The dataset already includes `is_open: bool` (9 closed: `R013`, `R026`, `R039`, `R052`, `R065`, `R078`, `R091`, `R104`, `R117`). `search_restaurants` always filters `is_open == True`. `get_menu` still returns closed restaurant metadata (`is_open: false`) and dishes so the agent can explain why ordering is unavailable.
+- **Diet & allergen safety matrix (`evaluate_dish_safety`):**
+  - `jain`: requires `veg_type == "veg"` AND `jain_friendly == True`.
+  - `veg`: requires `veg_type == "veg"`.
+  - `eggetarian`: allows `veg_type` in `{"veg", "egg"}`.
+  - `nonveg`: allows all `veg_type` values.
+  - Allergens: case-insensitive intersection between `user.allergens` and `dish.allergens`; any match marks `safe_for_user = False` with explicit `unsafe_reasons`.
+- **Dish-level filter combination:** `veg_only`, `jain_only`, and `max_price` are evaluated together on the *same* dish, so a restaurant matches only if it has at least one dish satisfying all requested dish filters simultaneously.
+- **Default coordinates:** Users table does not store geocoded `lat`/`lng`; requests accept optional `user_lat`/`user_lng` query parameters and fall back to the seeded city-center centroids listed under **ETA formula**.
+- **Stable pagination:** `search_restaurants` sorts deterministically by `rating DESC, eta_minutes ASC, id ASC` with default `limit=20` (max `100`) and `offset=0`.
+
+_Remaining implementation assumptions (delivery fees/taxes, cart reset rules, open-hours clock check vs `is_open`) will be recorded here as they are decided._

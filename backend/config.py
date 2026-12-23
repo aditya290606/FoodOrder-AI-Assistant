@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
+        env_ignore_empty=True,
         extra="ignore",
     )
 
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60
     confirmation_ttl_seconds: int = 600
     high_value_threshold_paise: int = 200_000  # ₹2,000
+    minutes_per_km: float = 4.0
 
 
 @lru_cache

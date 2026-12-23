@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from backend.models import DietEnum
+from backend.models import DietEnum, VegTypeEnum
 
 
 def _normalize_allergens(values: list[str]) -> list[str]:
@@ -107,3 +107,49 @@ class SignupResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_at: datetime
+
+
+class RestaurantSearchItem(BaseModel):
+    id: str
+    name: str
+    city: str
+    cuisine: str
+    description: str
+    lat: float
+    lng: float
+    rating: float
+    open_hours: str
+    is_open: bool
+    price_band: int
+    distance_km: float
+    prep_time_minutes: int
+    eta_minutes: int
+    min_dish_price: int
+
+
+class RestaurantSearchResponse(BaseModel):
+    items: list[RestaurantSearchItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class DishMenuItem(BaseModel):
+    id: str
+    restaurant_id: str
+    name: str
+    veg_type: VegTypeEnum
+    jain_friendly: bool
+    spice_level: int
+    allergens: list[str]
+    price: int
+    price_paise: int
+    prep_minutes: int
+    rating: float
+    safe_for_user: bool
+    unsafe_reasons: list[str]
+
+
+class RestaurantMenuResponse(BaseModel):
+    restaurant: RestaurantSearchItem
+    dishes: list[DishMenuItem]

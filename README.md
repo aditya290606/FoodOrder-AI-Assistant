@@ -8,7 +8,7 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 2 complete (scaffolding, dataset audit, models, Alembic migration, idempotent seed, `/health`, Argon2/JWT auth, and scoped profile endpoints). Catalog search, cart/order commerce endpoints, MCP server, agent, frontend, and evals are pending._
+_Status: Phase 3a complete (scaffolding, dataset audit, models, Alembic migration, idempotent seed, `/health`, Argon2/JWT auth, scoped profile endpoints, restaurant search with ETA & pagination, and menu safety flagging). Cart/order mutations, MCP server, agent, frontend, and evals are pending._
 
 ## Quick start
 
@@ -74,6 +74,18 @@ curl -X PUT http://127.0.0.1:8000/api/me/profile `
 ```
 
 Allowed `diet` values: `veg`, `nonveg`, `jain`, `eggetarian` (anything else returns HTTP `422`).
+
+### Catalog search & menus (require Bearer token)
+
+```powershell
+# Search open restaurants (filters: cuisine, veg_only, jain_only, max_price, min_rating, max_eta_minutes, city, user_lat, user_lng, limit, offset)
+curl "http://127.0.0.1:8000/api/restaurants?city=Bengaluru&jain_only=true&max_price=350&min_rating=4.0&limit=20&offset=0" `
+  -H "Authorization: Bearer <access_token>"
+
+# Get restaurant menu with computed safe_for_user & unsafe_reasons flags
+curl "http://127.0.0.1:8000/api/restaurants/R001/menu" `
+  -H "Authorization: Bearer <access_token>"
+```
 
 ## Connect an MCP client
 

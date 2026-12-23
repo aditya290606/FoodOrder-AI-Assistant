@@ -6,7 +6,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -18,6 +17,7 @@ from agent.clarification import (
     user_confirmed_in_message,
 )
 from agent.loop import LLMTurnResult, ToolCallRequest, load_system_prompt
+from alembic import command
 from backend.config import Settings, get_settings
 from backend.db import create_db_engine, get_db, get_session_factory
 from backend.main import create_app

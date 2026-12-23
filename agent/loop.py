@@ -118,7 +118,7 @@ def _mcp_tools_to_gemini_tool(tools: list[MCPToolSpec]) -> types.Tool:
         types.FunctionDeclaration(
             name=t.name,
             description=t.description,
-            parameters=_sanitize_schema_for_gemini(t.input_schema),
+            parameters=types.Schema.model_validate(_sanitize_schema_for_gemini(t.input_schema)),
         )
         for t in tools
     ]

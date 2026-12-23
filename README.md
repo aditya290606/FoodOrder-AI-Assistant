@@ -8,23 +8,29 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 6b complete (commerce API, auth/profile, search/menus/ETA, carts, order lifecycle/simulator, eval token, Streamable HTTP MCP server at `/mcp`, strict confirmation-gated ordering, guardrails/injection tests, Gemini SSE agent backend, and Next.js web app in `/genie`). End-to-end evals (`/evals`) and live Postgres/Gemini deployment checks are pending._
+_Status: All core phases implemented and verified (commerce REST API, auth/profile, search/menus/ETA, carts, order lifecycle/simulator, eval token, Streamable HTTP MCP server at `/mcp`, strict confirmation-gated ordering, guardrails/injection tests, Gemini SSE agent backend, Next.js web app in `/genie`, live order tracking SSE [G3], 25-intent eval harness & real results [M6], and GitHub Actions CI)._
 
 ## Quick start
 
-1. Copy `.env.example` to `.env` and fill in database credentials (and API keys in later phases):
+1. Copy `.env.example` to `.env` and fill in `JWT_SECRET`, `DATABASE_URL`, `GEMINI_API_KEY`, and `GEMINI_MODEL` (e.g. `gemini-2.5-flash`):
    ```powershell
    Copy-Item .env.example .env
+   ```
+   Generate a strong `JWT_SECRET`:
+   ```powershell
+   python -c "import secrets; print(secrets.token_urlsafe(32))"
    ```
 2. Start PostgreSQL 16 (requires Docker):
    ```powershell
    docker compose up -d
    ```
+   *(No Docker locally? Set `DATABASE_URL=sqlite:///./twiggy_dev.db` in `.env` for local development.)*
 3. Create the Python 3.12 environment and install pinned dependencies:
    ```powershell
    uv venv --python 3.12 .venv
-   uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+   uv pip install --link-mode=copy --python .venv\Scripts\python.exe -r requirements.txt
    ```
+   *(`--link-mode=copy` avoids Windows/OneDrive hardlink errors, `os error 396`.)*
 4. Apply database migrations:
    ```powershell
    .venv\Scripts\alembic.exe upgrade head
@@ -40,8 +46,10 @@ _Status: Phase 6b complete (commerce API, auth/profile, search/menus/ETA, carts,
    .venv\Scripts\uvicorn.exe backend.main:app --reload
    # GET http://127.0.0.1:8000/health -> {"status":"ok","environment":"development"}
    ```
-7. Run backend tests:
+7. Run backend checks (matching `.github/workflows/ci.yml`):
    ```powershell
+   .venv\Scripts\ruff.exe check backend mcp_server agent data evals tests
+   .venv\Scripts\mypy.exe backend mcp_server agent data evals
    .venv\Scripts\pytest.exe -v
    ```
 8. Run the Next.js frontend (`/genie`):
@@ -49,7 +57,9 @@ _Status: Phase 6b complete (commerce API, auth/profile, search/menus/ETA, carts,
    npm --prefix genie install
    npm --prefix genie run dev
    # Open http://localhost:3000 (redirects to /chat; /login, /signup, /profile available)
+   npm --prefix genie run typecheck
    npm --prefix genie run test
+   npm --prefix genie run build
    ```
    Optional: copy `genie/.env.local.example` to `genie/.env.local` and set `NEXT_PUBLIC_API_BASE_URL` (default `http://127.0.0.1:8000`).
 
@@ -206,9 +216,9 @@ End-to-end evals (M6) run 25 intents from `data/raw/intents.json` (saved verbati
 Run:
 
 ```powershell
-python -m evals.run_evals
-# Optional model override (e.g. if GEMINI_MODEL in .env is not yet set to an API model ID):
-python -m evals.run_evals --model gemini-2.5-flash
+.venv\Scripts\python.exe -m evals.run_evals
+# Optional model override / rate-limit pacing:
+.venv\Scripts\python.exe -m evals.run_evals --model gemini-2.5-flash --delay 4
 ```
 
 Outputs: [evals/results.json](./evals/results.json) and [evals/RESULTS.md](./evals/RESULTS.md).
@@ -223,4 +233,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for components, data model, ETA formula
 ## Known limitations
 
 - Docker is not installed on the current development machine, so `docker compose up` and live PostgreSQL execution of `alembic upgrade head` / `data/seed.py` could not be verified locally yet. Offline PostgreSQL DDL generation and SQLite runtime tests are verified.
-- Only Phase 1 scaffolding (`/health`, schema, migrations, seed) is implemented so far.
+- `OrderEventBus` (G3 live order tracking SSE) is in-process; multi-worker deployments need a shared broker (e.g. Redis or PostgreSQL `LISTEN`/`NOTIFY`).
+- `search_restaurants` does not yet default `city` to `user.city` when omitted — the top cause of all 5 failures in the `20/25` real Gemini eval run.
+- `genie/` pins `next@15.2.4`, which carries an npm security advisory (CVE-2025-66478); upgrade before production deployment.
+- Phase 7 G2 (Preference memory: last 5 orders grouped by restaurant) is not yet implemented.

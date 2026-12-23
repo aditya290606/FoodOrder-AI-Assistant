@@ -22,25 +22,21 @@ from backend.services.cart import (
     RestaurantClosedError,
     RestaurantMismatchError,
     UnsafeDishError,
-    add_to_cart as svc_add_to_cart,
-    view_cart as svc_view_cart,
 )
-from backend.services.catalog import (
-    RestaurantNotFoundError,
-    get_menu as svc_get_menu,
-    search_restaurants as svc_search_restaurants,
-)
-from backend.services.confirmations import (
-    ConfirmationError,
-    place_order as svc_place_order,
-    preview_order as svc_preview_order,
-)
+from backend.services.cart import add_to_cart as svc_add_to_cart
+from backend.services.cart import view_cart as svc_view_cart
+from backend.services.catalog import RestaurantNotFoundError
+from backend.services.catalog import get_menu as svc_get_menu
+from backend.services.catalog import search_restaurants as svc_search_restaurants
+from backend.services.confirmations import ConfirmationError
+from backend.services.confirmations import place_order as svc_place_order
+from backend.services.confirmations import preview_order as svc_preview_order
 from backend.services.orders import (
     OrderNotCancellableError,
     OrderNotFoundError,
-    cancel_order as svc_cancel_order,
-    get_order as svc_get_order,
 )
+from backend.services.orders import cancel_order as svc_cancel_order
+from backend.services.orders import get_order as svc_get_order
 from mcp_server.auth import BearerAuthMCPMiddleware
 from mcp_server.context import (
     get_bound_user_id,

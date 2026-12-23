@@ -12,7 +12,8 @@ from starlette.routing import BaseRoute, Match
 from starlette.types import Receive, Scope, Send
 
 from backend.config import Settings, get_settings
-from backend.routers import agent, auth, cart, eval as eval_router, orders, profile, restaurants
+from backend.routers import agent, auth, cart, orders, profile, restaurants
+from backend.routers import eval as eval_router
 from backend.simulator import run_order_simulator
 from mcp_server.context import configure_mcp_runtime
 from mcp_server.server import build_mcp_asgi_app

@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Lint with ruff
+        run: ruff check backend mcp_server agent data evals tests
+
+      - name: Type check with mypy
+        run: mypy backend mcp_server agent data evals
+
+      - name: Run pytest suite
+        env:
+          JWT_SECRET: ci-test-jwt-secret-key-with-sufficient-entropy-12345
+        run: pytest -v
+
+  frontend:
+    name: Frontend (tsc, vitest, next build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: genie
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: genie/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type check with tsc
+        run: npm run typecheck
+
+      - name: Run component tests (vitest)
+        run: npm run test
+
+      - name: Build Next.js app
+        run: npm run build

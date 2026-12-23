@@ -27,8 +27,8 @@ from backend.schemas import OrderEventRead, OrderRead
 from backend.services.cart import (
     RestaurantClosedError,
     UnsafeDishError,
-    cart_hash as compute_orm_cart_hash,
 )
+from backend.services.cart import cart_hash as compute_orm_cart_hash
 from backend.services.catalog import (
     compute_eta_minutes,
     evaluate_dish_safety,

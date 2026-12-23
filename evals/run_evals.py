@@ -28,13 +28,13 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from agent.loop import run_agent_stream
 from agent.mcp_client import MCPHttpClient
+from alembic import command
 from backend.config import Settings, get_settings
 from backend.db import create_db_engine, get_db, get_session_factory
 from backend.main import create_app
@@ -424,7 +424,7 @@ def _render_markdown(report: dict[str, Any]) -> str:
         f"- **Temperature:** `{report['temperature']}`",
         f"- **Random seed:** `{report['seed']}`",
         f"- **Token pricing (USD / 1M):** input `${report['pricing']['input_per_million']}`, output `${report['pricing']['output_per_million']}`",
-        f"- **Command:** `python -m evals.run_evals`",
+        "- **Command:** `python -m evals.run_evals`",
         "",
         "## Summary Metrics",
         "",

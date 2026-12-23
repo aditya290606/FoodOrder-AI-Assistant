@@ -6,17 +6,16 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from alembic import command
 from backend.config import Settings, get_settings
 from backend.db import create_db_engine, get_db, get_session_factory
 from backend.main import create_app
 from backend.models import Cart, CartItem, Confirmation, Dish, Order, Restaurant, User, VegTypeEnum
 from backend.services.cart import add_to_cart, compute_cart_hash
-from backend.services.confirmations import preview_order
 from backend.services.guardrails import (
     UNTRUSTED_CLOSE_TAG,
     UNTRUSTED_OPEN_TAG,

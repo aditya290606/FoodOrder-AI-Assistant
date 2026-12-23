@@ -9,8 +9,10 @@ from __future__ import annotations
 import threading
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
+from typing import Any, cast
 
 from sqlalchemy import select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session, selectinload
 
 from backend.config import Settings, get_settings
@@ -364,10 +366,13 @@ def place_order(
             tax_paise, delivery_fee_paise, _ = _compute_fees(subtotal_paise, cfg)
 
             # Atomic conditional mark-as-used guard against any race condition.
-            claim = session.execute(
-                update(Confirmation)
-                .where(Confirmation.id == conf.id, Confirmation.used_at.is_(None))
-                .values(used_at=now)
+            claim = cast(
+                CursorResult[Any],
+                session.execute(
+                    update(Confirmation)
+                    .where(Confirmation.id == conf.id, Confirmation.used_at.is_(None))
+                    .values(used_at=now)
+                ),
             )
             if claim.rowcount != 1:
                 session.rollback()

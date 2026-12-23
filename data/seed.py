@@ -73,10 +73,10 @@ def seed_database(session: Session, data_dir: Path = DEFAULT_DATA_DIR) -> tuple[
     }
     for row in dishes_raw:
         did = row["id"]
-        obj = existing_dishes.get(did)
+        dish_obj = existing_dishes.get(did)
         veg_type = VegTypeEnum(row["veg_type"])
         allergens = list(row["allergens"])
-        if obj is None:
+        if dish_obj is None:
             session.add(
                 Dish(
                     id=did,
@@ -92,15 +92,15 @@ def seed_database(session: Session, data_dir: Path = DEFAULT_DATA_DIR) -> tuple[
                 )
             )
         else:
-            obj.restaurant_id = row["restaurant_id"]
-            obj.name = row["name"]
-            obj.veg_type = veg_type
-            obj.jain_friendly = bool(row["jain_friendly"])
-            obj.spice_level = int(row["spice_level"])
-            obj.allergens = allergens
-            obj.price = int(row["price"])
-            obj.prep_minutes = int(row["prep_minutes"])
-            obj.rating = float(row["rating"])
+            dish_obj.restaurant_id = row["restaurant_id"]
+            dish_obj.name = row["name"]
+            dish_obj.veg_type = veg_type
+            dish_obj.jain_friendly = bool(row["jain_friendly"])
+            dish_obj.spice_level = int(row["spice_level"])
+            dish_obj.allergens = allergens
+            dish_obj.price = int(row["price"])
+            dish_obj.prep_minutes = int(row["prep_minutes"])
+            dish_obj.rating = float(row["rating"])
 
     session.commit()
 

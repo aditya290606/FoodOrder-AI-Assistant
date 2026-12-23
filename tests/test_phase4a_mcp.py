@@ -5,11 +5,11 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from alembic import command
 from backend.config import Settings, get_settings
 from backend.db import create_db_engine, get_db, get_session_factory
 from backend.main import create_app
@@ -279,7 +279,6 @@ def test_mcp_end_to_end_read_cart_preview_and_place_order_stub(mcp_env) -> None:
             .limit(1)
         )
         assert expensive is not None
-        exp_price = expensive.price
     assert client.delete("/api/cart", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
     # Ensure dish is safe for user (peanut-free)
     if "peanut" not in [a.lower() for a in safe_dish["allergens"]]:

@@ -2,13 +2,19 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
 from pydantic import BaseModel
+from sqlalchemy.orm import Session, sessionmaker
+from starlette.routing import BaseRoute, Match
+from starlette.types import Receive, Scope, Send
 
 from backend.config import Settings, get_settings
 from backend.routers import auth, cart, eval as eval_router, orders, profile, restaurants
 from backend.simulator import run_order_simulator
+from mcp_server.context import configure_mcp_runtime
+from mcp_server.server import build_mcp_asgi_app
 
 
 class HealthResponse(BaseModel):
@@ -16,25 +22,56 @@ class HealthResponse(BaseModel):
     environment: str
 
 
-def create_app(app_settings: Settings | None = None) -> FastAPI:
+class _ExactMCPRoute(BaseRoute):
+    """Route `/mcp` and `/mcp/` directly to the auth-wrapped Streamable HTTP app.
+
+    Avoids Starlette's Mount 307 redirect on `/mcp` without trailing slash.
+    """
+
+    def __init__(self, asgi_app: Any) -> None:
+        self.asgi_app = asgi_app
+
+    def matches(self, scope: Scope) -> tuple[Match, Scope]:
+        if scope["type"] == "http" and scope.get("path") in ("/mcp", "/mcp/"):
+            return Match.FULL, {}
+        return Match.NONE, {}
+
+    def url_path_for(self, name: str, /, **path_params: Any):
+        raise KeyError(name)
+
+    async def handle(self, scope: Scope, receive: Receive, send: Send) -> None:
+        patched_scope = dict(scope)
+        patched_scope["path"] = "/mcp"
+        await self.asgi_app(patched_scope, receive, send)
+
+
+def create_app(
+    app_settings: Settings | None = None,
+    session_factory: sessionmaker[Session] | None = None,
+) -> FastAPI:
     settings = app_settings or get_settings()
+    if app_settings is not None or session_factory is not None:
+        configure_mcp_runtime(session_factory=session_factory, settings=app_settings)
+
+    mcp_server, mcp_asgi_app = build_mcp_asgi_app()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         stop_event = asyncio.Event()
-        task: asyncio.Task[None] | None = None
-        if settings.enable_order_simulator:
-            task = asyncio.create_task(run_order_simulator(stop_event))
-        try:
-            yield
-        finally:
-            stop_event.set()
-            if task is not None:
-                task.cancel()
-                try:
-                    await task
-                except asyncio.CancelledError:
-                    pass
+        sim_task: asyncio.Task[None] | None = None
+        async with mcp_server.session_manager.run():
+            if settings.enable_order_simulator:
+                sim_task = asyncio.create_task(run_order_simulator(stop_event))
+            try:
+                yield
+            finally:
+                stop_event.set()
+                if sim_task is not None:
+                    sim_task.cancel()
+                    try:
+                        await sim_task
+                    except asyncio.CancelledError:
+                        pass
 
     app = FastAPI(
         title="Twiggy Genie Commerce API",
@@ -52,6 +89,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     app.include_router(cart.router)
     app.include_router(orders.router)
     app.include_router(eval_router.router)
+    app.router.routes.append(_ExactMCPRoute(mcp_asgi_app))
 
     return app
 

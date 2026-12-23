@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60
     confirmation_ttl_seconds: int = 600
     high_value_threshold_paise: int = 200_000  # ₹2,000
+    delivery_fee_paise: int = 4_000  # ₹40 flat delivery fee
+    tax_rate: float = 0.05  # 5% GST
     minutes_per_km: float = 4.0
     sim_step_seconds: int = 20
     dev_endpoints: bool = False

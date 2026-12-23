@@ -8,7 +8,7 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 3c complete (scaffolding, dataset audit, models, Alembic migrations, idempotent seed, `/health`, Argon2/JWT auth, scoped profile endpoints, restaurant search with ETA & pagination, menu safety flagging, user-scoped carts with `cart_hash`, and order lifecycle/events/simulator). Confirmation preview/place_order API, MCP server, agent, frontend, and evals are pending._
+_Status: Phase 4a complete (scaffolding, dataset audit, models, Alembic migrations, idempotent seed, `/health`, Argon2/JWT auth, scoped profile endpoints, restaurant search with ETA & pagination, menu safety flagging, user-scoped carts with `cart_hash`, order lifecycle/events/simulator, eval token endpoint, and Streamable HTTP MCP server at `/mcp` with `preview_order`). Phase 4b (`place_order` confirmation gating), Gemini agent, frontend, and evals are pending._
 
 ## Quick start
 
@@ -134,7 +134,59 @@ Orders advance automatically in the background every `SIM_STEP_SECONDS` (default
 
 ## Connect an MCP client
 
-_To be documented once the MCP server entrypoint and tool definitions are implemented._
+Twiggy Genie serves MCP tools over **Streamable HTTP** mounted directly on the FastAPI app at:
+
+```text
+http://127.0.0.1:8000/mcp
+```
+
+Every MCP request (including `tools/list` and `tools/call`) **must** include an `Authorization: Bearer <jwt>` header. Requests without a valid token are rejected with HTTP `401` before any tool executes.
+
+### 1. Get a Bearer token (eval mode)
+
+Enable `EVAL_ENDPOINTS=true` and set `JWT_SECRET` in `.env`, start the server (`.venv\Scripts\uvicorn.exe backend.main:app --reload`), and request a token:
+
+```powershell
+curl -X POST http://127.0.0.1:8000/api/eval/token `
+  -H "Content-Type: application/json" `
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":400}'
+```
+
+Response:
+
+```json
+{"token":"<jwt>"}
+```
+
+*(You can also obtain a token from `POST /api/auth/login` or `POST /api/auth/signup`.)*
+
+### 2. MCP Inspector config
+
+Save as `mcp-inspector.json` (or paste into MCP Inspector / any Streamable HTTP MCP client), replacing `<jwt>` with the token returned above:
+
+```json
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer <jwt>"
+      }
+    }
+  }
+}
+```
+
+Or launch MCP Inspector directly from the CLI (do not include real tokens in committed files):
+
+```powershell
+npx @modelcontextprotocol/inspector --config mcp-inspector.json --server twiggy-genie
+```
+
+### Exposed MCP tools
+
+`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order` (currently returns `NOT_IMPLEMENTED` until Phase 4b), `track_order`, `cancel_order`.
 
 ## Evals
 

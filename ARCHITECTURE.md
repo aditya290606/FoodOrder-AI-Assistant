@@ -4,7 +4,10 @@ _Placeholder design document. Sections will be filled in and kept accurate as ea
 
 ## Components
 
-_TBD: FastAPI backend (`/backend`), PostgreSQL (local `docker-compose` / Neon), shared service layer, MCP server (`/mcp_server`), Gemini agent (`/agent`), Next.js frontend (`/genie`), and evaluation harness (`/evals`)._
+- **Commerce REST API (`/backend`)**: FastAPI app (`backend/main.py`), SQLAlchemy 2.x ORM (`backend/models.py`), Pydantic v2 schemas (`backend/schemas.py`), Alembic migrations (`alembic/`), background order simulator (`backend/simulator.py`), and shared service layer (`backend/services/`).
+- **MCP Server (`/mcp_server`)**: Official MCP Python SDK (`mcp` / `FastMCP`) served over **Streamable HTTP** at `/mcp` and **mounted directly inside the FastAPI app** via `_ExactMCPRoute` (no trailing-slash `307` redirect on `/mcp`). Wrapped in `BearerAuthMCPMiddleware`, which validates the JWT and binds `user_id` via `ContextVar` before any MCP request runs. Every tool calls the exact same `backend/services/*` functions as REST.
+- **Database**: PostgreSQL 16 (`docker-compose.yml` locally, Neon in production); SQLite fallback supported for unit tests.
+- **Planned**: Gemini tool-calling agent (`/agent`), Next.js TypeScript frontend (`/genie`), and end-to-end evals (`/evals`).
 
 ## Data model
 
@@ -122,4 +125,12 @@ _Phase 3c implementation assumptions (orders & lifecycle):_
 _Phase 3d implementation assumptions (eval test token):_
 - **`POST /api/eval/token`:** Disabled (`404`) unless `EVAL_ENDPOINTS=true`. Generates a unique synthetic email (`eval-<uuid>@eval.example.com`) and random 32-byte URL-safe password hashed with Argon2id via `signup_user`, stores `default_budget = budget` and normalized `allergens`, and returns strictly `{"token": "<jwt>"}`. The token uses the same HS256 JWT format and `user_id`/`sub`/`exp` claims as `/api/auth/login` so it works identically for REST and MCP endpoints.
 
-_Remaining implementation assumptions (delivery fees/taxes, confirmation preview API, open-hours clock check vs `is_open`) will be recorded here as they are decided._
+_Phase 4a implementation assumptions (MCP server & `preview_order`):_
+- **MCP transport & mounting:** Served via `FastMCP` (`mcp==1.30.0`) over **Streamable HTTP** at `/mcp` (`stateless_http=True`, `json_response=True`), mounted on the same FastAPI app so REST and MCP share one process, lifespan, and service layer. `_ExactMCPRoute` handles both `/mcp` and `/mcp/` without Starlette's `307` trailing-slash redirect.
+- **Transport security:** `enable_dns_rebinding_protection=False` is set on `FastMCP` so `TestClient` (`Host: testserver`) and reverse-proxied deployments are not rejected with HTTP `421`; auth is enforced unconditionally by `BearerAuthMCPMiddleware` on every request.
+- **Per-app `FastMCP` instance:** `create_mcp_server()` creates a fresh server and `StreamableHTTPSessionManager` per `create_app()` call because `session_manager.run()` can only be entered once per instance.
+- **Pricing fees in `preview_order`:** Flat delivery fee `DELIVERY_FEE_PAISE=4000` (₹40) and tax `TAX_RATE=0.05` (5% GST rounded to nearest integer paisa). Orders strictly above `HIGH_VALUE_THRESHOLD_PAISE=200000` (₹2,000) do **not** create a `Confirmation` row until `acknowledge_high_value=true`.
+- **Structured MCP errors:** All tool handlers return `ToolResponse[T]` (`{ok, data, error: {code, message}}`) and catch domain/validation exceptions so raw stack traces are never returned to MCP clients.
+- **`place_order` stub:** Returns `{ok: false, error: {code: "NOT_IMPLEMENTED", ...}}` in Phase 4a so orders cannot be placed via MCP until Phase 4b wires full confirmation validation.
+
+_Remaining implementation assumptions (Phase 4b `place_order` confirmation validation, open-hours clock check vs `is_open`) will be recorded here as they are decided._

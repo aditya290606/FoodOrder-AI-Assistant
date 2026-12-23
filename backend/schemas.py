@@ -250,3 +250,21 @@ class EvalTokenRequest(BaseModel):
 
 class EvalTokenResponse(BaseModel):
     token: str
+
+
+class PreviewOrderRead(BaseModel):
+    confirmation_id: str | None = None
+    cart_hash: str
+    restaurant_id: str
+    restaurant_name: str
+    delivery_address: str
+    items: list[CartItemRead]
+    subtotal_paise: int
+    tax_paise: int
+    delivery_fee_paise: int
+    total_paise: int
+    eta_minutes: int
+    requires_high_value_ack: bool
+    high_value_ack: bool
+    expires_at: datetime | None = None
+    message: str

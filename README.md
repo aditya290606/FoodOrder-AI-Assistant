@@ -8,7 +8,7 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 3a complete (scaffolding, dataset audit, models, Alembic migration, idempotent seed, `/health`, Argon2/JWT auth, scoped profile endpoints, restaurant search with ETA & pagination, and menu safety flagging). Cart/order mutations, MCP server, agent, frontend, and evals are pending._
+_Status: Phase 3b complete (scaffolding, dataset audit, models, Alembic migration, idempotent seed, `/health`, Argon2/JWT auth, scoped profile endpoints, restaurant search with ETA & pagination, menu safety flagging, and user-scoped carts with `cart_hash`). Order preview/confirmation/placement, MCP server, agent, frontend, and evals are pending._
 
 ## Quick start
 
@@ -85,6 +85,25 @@ curl "http://127.0.0.1:8000/api/restaurants?city=Bengaluru&jain_only=true&max_pr
 # Get restaurant menu with computed safe_for_user & unsafe_reasons flags
 curl "http://127.0.0.1:8000/api/restaurants/R001/menu" `
   -H "Authorization: Bearer <access_token>"
+```
+
+### Cart endpoints (require Bearer token)
+
+```powershell
+# View cart (includes deterministic cart_hash)
+curl http://127.0.0.1:8000/api/cart -H "Authorization: Bearer <access_token>"
+
+# Add item (quantity 1-10; enforces single restaurant, open restaurant, diet/allergen safety)
+curl -X POST http://127.0.0.1:8000/api/cart/items `
+  -H "Authorization: Bearer <access_token>" -H "Content-Type: application/json" `
+  -d '{"dish_id":"D0001","quantity":2}'
+
+# Update quantity / remove item / clear cart
+curl -X PUT http://127.0.0.1:8000/api/cart/items/<item_id> `
+  -H "Authorization: Bearer <access_token>" -H "Content-Type: application/json" `
+  -d '{"quantity":3}'
+curl -X DELETE http://127.0.0.1:8000/api/cart/items/<item_id> -H "Authorization: Bearer <access_token>"
+curl -X DELETE http://127.0.0.1:8000/api/cart -H "Authorization: Bearer <access_token>"
 ```
 
 ## Connect an MCP client

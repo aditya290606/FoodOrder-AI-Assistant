@@ -153,3 +153,41 @@ class DishMenuItem(BaseModel):
 class RestaurantMenuResponse(BaseModel):
     restaurant: RestaurantSearchItem
     dishes: list[DishMenuItem]
+
+
+class AddToCartRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dish_id: str = Field(min_length=1, max_length=16)
+    quantity: int = Field(ge=1, le=10)
+
+
+class UpdateCartItemRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quantity: int = Field(ge=1, le=10)
+
+
+class CartItemRead(BaseModel):
+    item_id: str
+    dish_id: str
+    name: str
+    quantity: int
+    unit_price_paise: int
+    line_total_paise: int
+    veg_type: VegTypeEnum
+    jain_friendly: bool
+    allergens: list[str]
+    prep_minutes: int
+
+
+class CartRead(BaseModel):
+    id: str
+    user_id: str
+    restaurant_id: str | None = None
+    restaurant_name: str | None = None
+    delivery_address: str | None = None
+    items: list[CartItemRead]
+    item_count: int
+    subtotal_paise: int
+    cart_hash: str | None = None

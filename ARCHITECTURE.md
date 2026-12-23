@@ -93,4 +93,11 @@ _Phase 3a implementation assumptions (commerce read paths):_
 - **Default coordinates:** Users table does not store geocoded `lat`/`lng`; requests accept optional `user_lat`/`user_lng` query parameters and fall back to the seeded city-center centroids listed under **ETA formula**.
 - **Stable pagination:** `search_restaurants` sorts deterministically by `rating DESC, eta_minutes ASC, id ASC` with default `limit=20` (max `100`) and `offset=0`.
 
-_Remaining implementation assumptions (delivery fees/taxes, cart reset rules, open-hours clock check vs `is_open`) will be recorded here as they are decided._
+_Phase 3b implementation assumptions (carts):_
+- **Quantity bounds:** Each dish line item must have quantity `1..10`, enforced both in Pydantic request schemas and inside `backend/services/cart.py` (cumulative quantity when adding the same dish again also cannot exceed `10`).
+- **Single-restaurant rule:** Adding a dish from a different restaurant while the cart is non-empty raises `RestaurantMismatchError` (HTTP `409`) instructing the caller to clear the cart first. Removing the last item resets `cart.restaurant_id = None`.
+- **Safety & closed-restaurant checks:** `add_to_cart` rejects closed restaurants (`409`) and unsafe dishes (`422`) with an error naming the conflicting attribute (e.g. `contains peanut`). `update_quantity` also re-checks dish safety in case the user's profile changed after adding.
+- **`cart_hash()` definition:** Deterministic SHA-256 hex digest over canonical JSON (`sort_keys=True, separators=(",", ":")`) of `restaurant_id` and the sorted list of `{dish_id, quantity, unit_price_paise}` entries. Empty carts return `None`.
+- **Cross-user item access:** `update_quantity` and `remove_item` filter strictly by `Cart.user_id == user.id` and return HTTP `404` when an item belongs to another user (avoiding existence leaks).
+
+_Remaining implementation assumptions (delivery fees/taxes, confirmation flow, open-hours clock check vs `is_open`) will be recorded here as they are decided._

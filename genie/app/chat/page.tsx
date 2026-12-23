@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CartPanel } from "@/components/CartPanel";
 import { NavBar } from "@/components/NavBar";
+import { OrderStatusCard, type LiveOrderStatus } from "@/components/OrderStatusCard";
 import { PreviewCard } from "@/components/PreviewCard";
 import { ToolTracePanel } from "@/components/ToolTracePanel";
 import {
@@ -46,6 +47,7 @@ export default function ChatPage() {
   const [cartError, setCartError] = useState<string | null>(null);
 
   const [preview, setPreview] = useState<PreviewOrderData | null>(null);
+  const [liveOrder, setLiveOrder] = useState<LiveOrderStatus | null>(null);
   const [orderNotice, setOrderNotice] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -74,7 +76,58 @@ export default function ChatPage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, preview]);
+  }, [messages, preview, liveOrder]);
+
+  // Subscribe to the per-user SSE order status stream using Authorization Bearer header.
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+
+    async function listenOrderStream() {
+      try {
+        const res = await fetch(`${getApiBaseUrl()}/api/orders/stream`, {
+          method: "GET",
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) return;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const { events, remainder } = parseSSEBlocks(buffer);
+          buffer = remainder;
+          for (const evt of events) {
+            if (evt.event === "order_status") {
+              setLiveOrder({
+                order_id: String(evt.data.order_id ?? ""),
+                restaurant_id: String(evt.data.restaurant_id ?? ""),
+                status: String(evt.data.status ?? "placed"),
+                eta_minutes: Number(evt.data.eta_minutes ?? 0),
+                total_paise:
+                  typeof evt.data.total_paise === "number"
+                    ? evt.data.total_paise
+                    : undefined,
+                timestamp:
+                  typeof evt.data.timestamp === "string"
+                    ? evt.data.timestamp
+                    : undefined,
+              });
+            }
+          }
+        }
+      } catch {
+        // Ignore abort on unmount / transient stream close
+      }
+    }
+
+    void listenOrderStream();
+    return () => controller.abort();
+  }, [token]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -233,6 +286,13 @@ export default function ChatPage() {
     if (!token) return;
     const order = await confirmOrderDirectly(confirmationId, token);
     setPreview(null);
+    setLiveOrder({
+      order_id: order.id,
+      restaurant_id: order.restaurant_id,
+      status: order.status,
+      eta_minutes: order.eta_minutes,
+      total_paise: order.total_paise,
+    });
     setOrderNotice(
       `Order ${order.id} placed (status: ${order.status}, ETA: ${order.eta_minutes} min).`
     );
@@ -296,6 +356,8 @@ export default function ChatPage() {
                 onCancel={handleCancelPreview}
               />
             )}
+
+            {liveOrder && <OrderStatusCard order={liveOrder} />}
 
             {orderNotice && (
               <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-900">

@@ -23,6 +23,7 @@ from backend.services.catalog import (
     haversine_km,
     resolve_user_coordinates,
 )
+from backend.services.order_events_bus import publish_order_status
 from backend.services.orders import _serialize_order, create_order_from_confirmation
 
 # Per-confirmation thread locks used on SQLite (which ignores SELECT ... FOR UPDATE)
@@ -398,6 +399,15 @@ def place_order(
                 .where(Order.id == order.id)
             )
             assert reloaded is not None
+            publish_order_status(
+                order_id=reloaded.id,
+                user_id=reloaded.user_id,
+                restaurant_id=reloaded.restaurant_id,
+                status=reloaded.status.value,
+                event_type="PLACED",
+                eta_minutes=reloaded.eta_minutes,
+                total_paise=reloaded.total_paise,
+            )
             return _serialize_order(reloaded)
         except ConfirmationError:
             session.rollback()

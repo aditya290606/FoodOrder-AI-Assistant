@@ -134,6 +134,9 @@ curl http://127.0.0.1:8000/api/orders/<order_id> -H "Authorization: Bearer <acce
 # Cancel (allowed only in PLACED or ACCEPTED; returns 409 once PREPARING)
 curl -X POST http://127.0.0.1:8000/api/orders/<order_id>/cancel -H "Authorization: Bearer <access_token>"
 
+# Live order tracking SSE stream (per-user channel; event: order_status)
+curl -N http://127.0.0.1:8000/api/orders/stream -H "Authorization: Bearer <access_token>"
+
 # Dev/admin-only single-step transition (disabled / 404 unless DEV_ENDPOINTS=true)
 curl -X POST http://127.0.0.1:8000/api/dev/orders/<order_id>/advance
 ```

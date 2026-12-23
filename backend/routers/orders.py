@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import asyncio
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from backend.config import Settings, get_settings
@@ -15,6 +19,7 @@ from backend.schemas import (
     PreviewOrderRequest,
 )
 from backend.services.confirmations import ConfirmationError, place_order, preview_order
+from backend.services.order_events_bus import order_event_bus
 from backend.services.orders import (
     InvalidTransitionError,
     OrderNotCancellableError,
@@ -92,6 +97,43 @@ def read_orders(
     db: Session = Depends(get_db),
 ) -> list[OrderRead]:
     return list_orders(db, current_user)
+
+
+@router.get("/api/orders/stream")
+async def stream_order_updates(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+) -> StreamingResponse:
+    """Per-user SSE channel pushing live order lifecycle transitions.
+
+    Strictly scoped by the authenticated user's JWT `user_id`.
+    """
+    user_id = current_user.id
+    loop = asyncio.get_running_loop()
+    queue = order_event_bus.subscribe(user_id, loop=loop)
+
+    async def event_generator():
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    yield f"event: order_status\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+                except TimeoutError:
+                    # SSE comment keepalive
+                    yield ": keepalive\n\n"
+        finally:
+            order_event_bus.unsubscribe(user_id, queue)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/api/orders/{order_id}", response_model=OrderRead)

@@ -20,6 +20,7 @@ from backend.schemas import (
     RestaurantSearchItem,
     RestaurantSearchResponse,
 )
+from backend.services.guardrails import wrap_untrusted_text
 
 # Default city-center coordinates derived from the mean lat/lng of seeded
 # restaurants in each city. Used when a user has no explicit lat/lng coordinates.
@@ -217,7 +218,7 @@ def search_restaurants(
                 name=rest.name,
                 city=rest.city,
                 cuisine=rest.cuisine,
-                description=rest.description,
+                text_data=wrap_untrusted_text(rest.description),
                 lat=rest.lat,
                 lng=rest.lng,
                 rating=rest.rating,
@@ -284,6 +285,7 @@ def get_menu(
                 id=dish.id,
                 restaurant_id=dish.restaurant_id,
                 name=dish.name,
+                text_data=wrap_untrusted_text(""),
                 veg_type=dish.veg_type,
                 jain_friendly=dish.jain_friendly,
                 spice_level=dish.spice_level,
@@ -303,7 +305,7 @@ def get_menu(
             name=restaurant.name,
             city=restaurant.city,
             cuisine=restaurant.cuisine,
-            description=restaurant.description,
+            text_data=wrap_untrusted_text(restaurant.description),
             lat=restaurant.lat,
             lng=restaurant.lng,
             rating=restaurant.rating,

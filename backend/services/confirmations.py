@@ -204,6 +204,27 @@ def preview_order(
         total_paise=total_paise,
         eta_minutes=eta_minutes,
     )
+
+    warnings: list[str] = []
+    budget_limit_paise = (
+        int(user.default_budget) * 100 if user.default_budget is not None else None
+    )
+    budget_exceeded = bool(
+        budget_limit_paise is not None and total_paise > budget_limit_paise
+    )
+    if budget_exceeded and budget_limit_paise is not None:
+        warnings.append(
+            f"Order total ₹{total_paise / 100:.2f} exceeds your soft budget of "
+            f"₹{budget_limit_paise / 100:.2f}."
+        )
+
+    message = (
+        f"Confirmation '{conf.id}' created (expires at {expires_at.isoformat()}). "
+        "Call place_order with this confirmation_id to place your order."
+    )
+    if warnings:
+        message = f"{message} Warning: {' '.join(warnings)}"
+
     return PreviewOrderRead(
         confirmation_id=conf.id,
         cart_hash=c_hash,
@@ -218,12 +239,12 @@ def preview_order(
         eta_minutes=eta_minutes,
         requires_high_value_ack=requires_high_value_ack,
         high_value_ack=high_value_ack,
+        budget_exceeded=budget_exceeded,
+        budget_limit_paise=budget_limit_paise,
+        warnings=warnings,
         expires_at=expires_at,
         summary=summary,
-        message=(
-            f"Confirmation '{conf.id}' created (expires at {expires_at.isoformat()}). "
-            "Call place_order with this confirmation_id to place your order."
-        ),
+        message=message,
     )
 
 

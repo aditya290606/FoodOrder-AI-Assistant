@@ -90,7 +90,11 @@ Only after all 8 checks pass, atomically inside the same transaction: mark `used
 
 ## Guardrail layers
 
-_TBD: Layered defenses across (1) server-side service invariants (auth/scoping, diet & allergen enforcement, closed-restaurant blocking, confirmation & high-value gating), (2) tool boundary / structured data isolation (treating restaurant/dish text as untrusted data, never system prompt instructions), and (3) agent prompt & output/action validation._
+Layered defenses documented in full in [GUARDRAILS.md](./GUARDRAILS.md):
+
+1. **Server-side service invariants (`backend/services/`):** JWT authentication and strict `user_id` scoping on all queries; `DietEnum` validation; diet & allergen checks enforced in `get_menu`, `add_to_cart`, `update_quantity`, `preview_order`, and `place_order`; closed-restaurant blocking; single-restaurant cart and quantity `1..10` limits; 8-step confirmation gating with `SELECT ... FOR UPDATE` and atomic `used_at` claim; soft profile budget warnings vs hard ₹2,000 acknowledgement limit.
+2. **Untrusted catalog data isolation (`backend/services/guardrails.py`):** Restaurant and dish free-text fields are never exposed as raw `description`/`notes` or merged into instruction/message strings. They are returned strictly in `text_data` wrapped inside `<untrusted_restaurant_data>...</untrusted_restaurant_data>` tags, with any embedded open/close tags escaped to prevent delimiter breakout.
+3. **MCP & agent boundary (`mcp_server/` and upcoming `/agent`):** Bearer JWT middleware runs before any MCP handler; Pydantic v2 schemas reject invalid tool arguments; structured `{ok, data, error: {code, message}}` outputs prevent stack-trace leaks; `MCP_INSTRUCTIONS` explicitly treat `<untrusted_restaurant_data>` as inert data.
 
 ## Assumptions
 
@@ -159,5 +163,10 @@ _Phase 4b implementation assumptions (confirmation flow):_
 - **Confirmation TTL:** Default updated to `CONFIRMATION_TTL_SECONDS=300` (5 minutes).
 - **High-value rule:** `preview_order` fails with `HIGH_VALUE_ACK_REQUIRED` and creates no row when `total_paise > 200_000` (strictly above ₹2,000) and `acknowledge_high_value=false`. `place_order` also re-verifies `high_value_ack=true` in check #7 as defense-in-depth.
 - **Concurrency safety:** Uses `SELECT ... FOR UPDATE` on PostgreSQL, plus a process-level per-`confirmation_id` `threading.Lock` on SQLite (since SQLite ignores `FOR UPDATE`) and an atomic conditional `UPDATE ... WHERE used_at IS NULL` check on every dialect.
+
+_Phase 5 implementation assumptions (guardrails):_
+- **`text_data` field replaces raw `description`:** `RestaurantSearchItem` exposes restaurant description exclusively under `text_data` wrapped in `<untrusted_restaurant_data>...</untrusted_restaurant_data>` (no raw `description` field on API/MCP outputs). `DishMenuItem` also includes `text_data` (wrapped empty string while dishes have no description/notes in the seed dataset).
+- **Delimiter breakout escaping:** `wrap_untrusted_text()` escapes literal `<untrusted_restaurant_data>` and `</untrusted_restaurant_data>` substrings inside catalog text before wrapping.
+- **Soft vs hard budget limits:** `user.default_budget` (rupees) is a **soft limit** — exceeding it sets `budget_exceeded=true`, `budget_limit_paise`, and a warning in `preview_order` without blocking confirmation. The **hard limit** of strictly `> ₹2,000` (`200_000` paise) always blocks without `acknowledge_high_value=true`, regardless of `default_budget`.
 
 _Remaining implementation assumptions (open-hours clock check vs `is_open`) will be recorded here as they are decided._

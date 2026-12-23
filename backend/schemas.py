@@ -114,7 +114,7 @@ class RestaurantSearchItem(BaseModel):
     name: str
     city: str
     cuisine: str
-    description: str
+    text_data: str
     lat: float
     lng: float
     rating: float
@@ -138,6 +138,7 @@ class DishMenuItem(BaseModel):
     id: str
     restaurant_id: str
     name: str
+    text_data: str
     veg_type: VegTypeEnum
     jain_friendly: bool
     spice_level: int
@@ -281,6 +282,9 @@ class PreviewOrderRead(BaseModel):
     eta_minutes: int
     requires_high_value_ack: bool
     high_value_ack: bool
+    budget_exceeded: bool = False
+    budget_limit_paise: int | None = None
+    warnings: list[str] = Field(default_factory=list)
     expires_at: datetime
     summary: str
     message: str

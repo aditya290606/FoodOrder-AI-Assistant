@@ -8,7 +8,7 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 4b complete (commerce API, auth/profile, search/menus/ETA, carts, order lifecycle/simulator, eval token, Streamable HTTP MCP server at `/mcp`, and strict confirmation-gated `preview_order`/`place_order`). Gemini agent (`/agent`), Next.js frontend (`/genie`), and evals (`/evals`) are pending._
+_Status: Phase 5 complete (commerce API, auth/profile, search/menus/ETA, carts, order lifecycle/simulator, eval token, Streamable HTTP MCP server at `/mcp`, strict confirmation-gated ordering, and guardrails with prompt-injection tests). Gemini agent (`/agent`), Next.js frontend (`/genie`), and evals (`/evals`) are pending._
 
 ## Quick start
 
@@ -194,7 +194,7 @@ _To be documented once `/evals` is implemented (target: run at least 25 of the 4
 
 ## Architecture
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for components, data model, ETA formula, order lifecycle, confirmation flow, guardrail layers, and assumptions.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for components, data model, ETA formula, order lifecycle, confirmation flow, guardrail layers, and assumptions, and [GUARDRAILS.md](./GUARDRAILS.md) for the full guardrail-to-test matrix.
 
 ## Known limitations
 

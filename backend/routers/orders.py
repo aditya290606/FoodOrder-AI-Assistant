@@ -7,7 +7,14 @@ from backend.config import Settings, get_settings
 from backend.db import get_db
 from backend.deps import get_current_user
 from backend.models import User
-from backend.schemas import AdvanceOrderRequest, OrderRead
+from backend.schemas import (
+    AdvanceOrderRequest,
+    OrderRead,
+    PlaceOrderRequest,
+    PreviewOrderRead,
+    PreviewOrderRequest,
+)
+from backend.services.confirmations import ConfirmationError, place_order, preview_order
 from backend.services.orders import (
     InvalidTransitionError,
     OrderNotCancellableError,
@@ -20,6 +27,63 @@ from backend.services.orders import (
 )
 
 router = APIRouter(tags=["orders"])
+
+_CONFIRMATION_STATUS_MAP: dict[str, int] = {
+    "NOT_FOUND": status.HTTP_404_NOT_FOUND,
+    "EXPIRED": status.HTTP_409_CONFLICT,
+    "ALREADY_USED": status.HTTP_409_CONFLICT,
+    "CART_CHANGED": status.HTTP_409_CONFLICT,
+    "RESTAURANT_CLOSED": status.HTTP_409_CONFLICT,
+    "SAFETY_VIOLATION": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "HIGH_VALUE_ACK_REQUIRED": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "EMPTY_CART": status.HTTP_422_UNPROCESSABLE_CONTENT,
+}
+
+
+@router.post("/api/orders/preview", response_model=PreviewOrderRead)
+def preview_user_order(
+    payload: PreviewOrderRequest | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> PreviewOrderRead:
+    req = payload or PreviewOrderRequest()
+    try:
+        return preview_order(
+            db,
+            current_user,
+            delivery_address=req.delivery_address,
+            acknowledge_high_value=req.acknowledge_high_value,
+            user_lat=req.user_lat,
+            user_lng=req.user_lng,
+            settings=settings,
+        )
+    except ConfirmationError as exc:
+        raise HTTPException(
+            status_code=_CONFIRMATION_STATUS_MAP.get(exc.code, status.HTTP_400_BAD_REQUEST),
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
+
+
+@router.post("/api/orders/place", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
+def place_user_order(
+    payload: PlaceOrderRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> OrderRead:
+    try:
+        return place_order(
+            db,
+            current_user,
+            payload.confirmation_id,
+            settings=settings,
+        )
+    except ConfirmationError as exc:
+        raise HTTPException(
+            status_code=_CONFIRMATION_STATUS_MAP.get(exc.code, status.HTTP_400_BAD_REQUEST),
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
 
 
 @router.get("/api/orders", response_model=list[OrderRead])

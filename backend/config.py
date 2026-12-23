@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
-    confirmation_ttl_seconds: int = 600
+    confirmation_ttl_seconds: int = 300  # 5 minutes
     high_value_threshold_paise: int = 200_000  # ₹2,000
     delivery_fee_paise: int = 4_000  # ₹40 flat delivery fee
     tax_rate: float = 0.05  # 5% GST

@@ -30,9 +30,12 @@ from backend.services.catalog import (
     get_menu as svc_get_menu,
     search_restaurants as svc_search_restaurants,
 )
-from backend.services.confirmations import preview_order as svc_preview_order
+from backend.services.confirmations import (
+    ConfirmationError,
+    place_order as svc_place_order,
+    preview_order as svc_preview_order,
+)
 from backend.services.orders import (
-    EmptyCartError,
     OrderNotCancellableError,
     OrderNotFoundError,
     cancel_order as svc_cancel_order,
@@ -282,12 +285,8 @@ def _register_tools(server: FastMCP) -> None:
                     settings=get_mcp_settings(),
                 )
                 return PreviewOrderOutput(ok=True, data=result)
-        except EmptyCartError as exc:
-            return PreviewOrderOutput(ok=False, error=_err("EMPTY_CART", str(exc)))
-        except RestaurantClosedError as exc:
-            return PreviewOrderOutput(ok=False, error=_err("RESTAURANT_CLOSED", str(exc)))
-        except UnsafeDishError as exc:
-            return PreviewOrderOutput(ok=False, error=_err("UNSAFE_DISH", str(exc)))
+        except ConfirmationError as exc:
+            return PreviewOrderOutput(ok=False, error=_err(exc.code, exc.message))
         except UserNotFoundError:
             return PreviewOrderOutput(ok=False, error=_err("UNAUTHORIZED", "Authenticated user not found."))
         except Exception:
@@ -296,29 +295,35 @@ def _register_tools(server: FastMCP) -> None:
     @server.tool(
         name="place_order",
         description=(
-            "Place an order using a valid confirmation_id returned by preview_order. "
-            "Currently disabled (returns NOT_IMPLEMENTED) until the confirmation phase is enabled."
+            "Place an order using a valid, unexpired, unused confirmation_id returned by "
+            "preview_order. Enforces user ownership, cart-hash match, diet/allergen safety, "
+            "high-value (> ₹2,000) acknowledgement, and open-restaurant status atomically."
         ),
     )
     def place_order(
         confirmation_id: Annotated[str, Field(min_length=1, max_length=64, description="Confirmation ID from preview_order.")],
-        acknowledge_high_value: Annotated[bool, Field(description="Explicit acknowledgement required for orders above ₹2,000.")] = False,
     ) -> PlaceOrderOutput:
         try:
-            PlaceOrderInput(
-                confirmation_id=confirmation_id,
-                acknowledge_high_value=acknowledge_high_value,
-            )
+            params = PlaceOrderInput(confirmation_id=confirmation_id)
         except ValidationError as exc:
             return PlaceOrderOutput(ok=False, error=_validation_err(exc))
 
-        return PlaceOrderOutput(
-            ok=False,
-            error=_err(
-                "NOT_IMPLEMENTED",
-                "place_order is not implemented yet. Confirmation-gated ordering will be enabled in the next phase.",
-            ),
-        )
+        try:
+            with get_mcp_session_factory()() as session:
+                user = _load_authenticated_user(session)
+                result = svc_place_order(
+                    session,
+                    user,
+                    params.confirmation_id,
+                    settings=get_mcp_settings(),
+                )
+                return PlaceOrderOutput(ok=True, data=result)
+        except ConfirmationError as exc:
+            return PlaceOrderOutput(ok=False, error=_err(exc.code, exc.message))
+        except UserNotFoundError:
+            return PlaceOrderOutput(ok=False, error=_err("UNAUTHORIZED", "Authenticated user not found."))
+        except Exception:
+            return PlaceOrderOutput(ok=False, error=_err("INTERNAL_ERROR", "Unable to place order."))
 
     @server.tool(
         name="track_order",

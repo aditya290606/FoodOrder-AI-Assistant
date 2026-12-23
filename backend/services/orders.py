@@ -116,12 +116,18 @@ def create_order_from_confirmation(
     user_lat: float | None = None,
     user_lng: float | None = None,
     settings: Settings | None = None,
+    preloaded_confirmation: Confirmation | None = None,
+    preloaded_cart: Cart | None = None,
+    skip_confirmation_checks: bool = False,
+    commit: bool = True,
 ) -> Order:
     """Create an order from a validated confirmation ID and the user's cart.
 
     Enforces user ownership, expiry, single-use, cart-hash match, open
     restaurant, and diet/allergen safety. Copies dish prices into an immutable
     `items_snapshot` and writes the initial `PLACED` order event.
+    When called inside `place_order`, `commit=False` keeps confirmation
+    consumption, order creation, and cart clearing in one atomic transaction.
     """
     cfg = settings or get_settings()
     now = _utc_now()
@@ -130,7 +136,7 @@ def create_order_from_confirmation(
     if user is None:
         raise ConfirmationInvalidError("User not found.")
 
-    confirmation = session.scalar(
+    confirmation = preloaded_confirmation or session.scalar(
         select(Confirmation).where(
             Confirmation.id == confirmation_id,
             Confirmation.user_id == user_id,
@@ -138,12 +144,14 @@ def create_order_from_confirmation(
     )
     if confirmation is None:
         raise ConfirmationInvalidError("Confirmation not found for this user.")
-    if confirmation.used_at is not None:
-        raise ConfirmationInvalidError("Confirmation has already been used.")
-    if _as_utc(confirmation.expires_at) <= now:
-        raise ConfirmationInvalidError("Confirmation has expired.")
 
-    cart = session.scalar(
+    if not skip_confirmation_checks:
+        if confirmation.used_at is not None:
+            raise ConfirmationInvalidError("Confirmation has already been used.")
+        if _as_utc(confirmation.expires_at) <= now:
+            raise ConfirmationInvalidError("Confirmation has expired.")
+
+    cart = preloaded_cart or session.scalar(
         select(Cart)
         .options(
             selectinload(Cart.items).selectinload(CartItem.dish),
@@ -161,17 +169,18 @@ def create_order_from_confirmation(
             f"Restaurant '{rest_label}' is currently closed and cannot accept orders."
         )
 
-    # Re-verify diet and allergen safety for every item in the cart.
-    for item in cart.items:
-        is_safe, reasons = evaluate_dish_safety(item.dish, user.diet, user.allergens or [])
-        if not is_safe:
-            raise UnsafeDishError(item.dish, reasons)
+    if not skip_confirmation_checks:
+        # Re-verify diet and allergen safety for every item in the cart.
+        for item in cart.items:
+            is_safe, reasons = evaluate_dish_safety(item.dish, user.diet, user.allergens or [])
+            if not is_safe:
+                raise UnsafeDishError(item.dish, reasons)
 
-    current_hash = compute_orm_cart_hash(cart)
-    if current_hash != confirmation.cart_hash:
-        raise ConfirmationInvalidError(
-            "Cart contents have changed since confirmation was created."
-        )
+        current_hash = compute_orm_cart_hash(cart)
+        if current_hash != confirmation.cart_hash:
+            raise ConfirmationInvalidError(
+                "Cart contents have changed since confirmation was created."
+            )
 
     # Build immutable items snapshot (copy prices/metadata, never reference live rows).
     sorted_items = sorted(cart.items, key=lambda i: (i.dish_id, i.id))
@@ -241,6 +250,10 @@ def create_order_from_confirmation(
     for item in list(cart.items):
         session.delete(item)
     cart.restaurant_id = None
+
+    if not commit:
+        session.flush()
+        return order
 
     session.commit()
     session.expire(order, ["events"])

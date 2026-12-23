@@ -252,8 +252,23 @@ class EvalTokenResponse(BaseModel):
     token: str
 
 
+class PreviewOrderRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    delivery_address: str | None = Field(default=None, max_length=500)
+    acknowledge_high_value: bool = False
+    user_lat: float | None = Field(default=None, ge=-90, le=90)
+    user_lng: float | None = Field(default=None, ge=-180, le=180)
+
+
+class PlaceOrderRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation_id: str = Field(min_length=1, max_length=64)
+
+
 class PreviewOrderRead(BaseModel):
-    confirmation_id: str | None = None
+    confirmation_id: str
     cart_hash: str
     restaurant_id: str
     restaurant_name: str
@@ -266,5 +281,6 @@ class PreviewOrderRead(BaseModel):
     eta_minutes: int
     requires_high_value_ack: bool
     high_value_ack: bool
-    expires_at: datetime | None = None
+    expires_at: datetime
+    summary: str
     message: str

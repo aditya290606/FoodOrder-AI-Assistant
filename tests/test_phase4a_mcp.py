@@ -247,7 +247,7 @@ def test_mcp_end_to_end_read_cart_preview_and_place_order_stub(mcp_env) -> None:
     conf_id = po_payload["data"]["confirmation_id"]
     assert conf_id is not None
 
-    # place_order returns structured NOT_IMPLEMENTED error (cannot succeed yet)
+    # place_order consumes the confirmation and places the order (re-use -> ALREADY_USED)
     pl = _mcp_rpc(
         client,
         "tools/call",
@@ -256,8 +256,19 @@ def test_mcp_end_to_end_read_cart_preview_and_place_order_stub(mcp_env) -> None:
     )
     assert pl.status_code == 200
     _, pl_payload = _extract_tool_payload(pl.json())
-    assert pl_payload["ok"] is False
-    assert pl_payload["error"]["code"] == "NOT_IMPLEMENTED"
+    assert pl_payload["ok"] is True
+    assert pl_payload["data"]["status"] == "placed"
+
+    pl_dup = _mcp_rpc(
+        client,
+        "tools/call",
+        {"name": "place_order", "arguments": {"confirmation_id": conf_id}},
+        token=tok,
+    )
+    assert pl_dup.status_code == 200
+    _, pl_dup_payload = _extract_tool_payload(pl_dup.json())
+    assert pl_dup_payload["ok"] is False
+    assert pl_dup_payload["error"]["code"] == "ALREADY_USED"
 
     # High-value (> ₹2,000) preview_order requires acknowledge_high_value=True
     with session_factory() as session:
@@ -268,9 +279,7 @@ def test_mcp_end_to_end_read_cart_preview_and_place_order_stub(mcp_env) -> None:
             .limit(1)
         )
         assert expensive is not None
-        exp_id = expensive.id
         exp_price = expensive.price
-    qty = min(10, (2500 // exp_price) + 1)
     assert client.delete("/api/cart", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
     # Ensure dish is safe for user (peanut-free)
     if "peanut" not in [a.lower() for a in safe_dish["allergens"]]:
@@ -279,9 +288,8 @@ def test_mcp_end_to_end_read_cart_preview_and_place_order_stub(mcp_env) -> None:
         if hv_qty * safe_dish["price"] > 2000:
             _mcp_rpc(client, "tools/call", {"name": "add_to_cart", "arguments": {"dish_id": hv_dish_id, "quantity": hv_qty}}, token=tok)
             hv_prev = _extract_tool_payload(_mcp_rpc(client, "tools/call", {"name": "preview_order", "arguments": {}}, token=tok).json())[1]
-            assert hv_prev["ok"] is True
-            assert hv_prev["data"]["requires_high_value_ack"] is True
-            assert hv_prev["data"]["confirmation_id"] is None
+            assert hv_prev["ok"] is False
+            assert hv_prev["error"]["code"] == "HIGH_VALUE_ACK_REQUIRED"
 
             hv_ack = _extract_tool_payload(_mcp_rpc(client, "tools/call", {"name": "preview_order", "arguments": {"acknowledge_high_value": True}}, token=tok).json())[1]
             assert hv_ack["ok"] is True

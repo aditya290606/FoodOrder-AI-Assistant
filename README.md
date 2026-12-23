@@ -8,7 +8,7 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 4a complete (scaffolding, dataset audit, models, Alembic migrations, idempotent seed, `/health`, Argon2/JWT auth, scoped profile endpoints, restaurant search with ETA & pagination, menu safety flagging, user-scoped carts with `cart_hash`, order lifecycle/events/simulator, eval token endpoint, and Streamable HTTP MCP server at `/mcp` with `preview_order`). Phase 4b (`place_order` confirmation gating), Gemini agent, frontend, and evals are pending._
+_Status: Phase 4b complete (commerce API, auth/profile, search/menus/ETA, carts, order lifecycle/simulator, eval token, Streamable HTTP MCP server at `/mcp`, and strict confirmation-gated `preview_order`/`place_order`). Gemini agent (`/agent`), Next.js frontend (`/genie`), and evals (`/evals`) are pending._
 
 ## Quick start
 
@@ -186,7 +186,7 @@ npx @modelcontextprotocol/inspector --config mcp-inspector.json --server twiggy-
 
 ### Exposed MCP tools
 
-`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order` (currently returns `NOT_IMPLEMENTED` until Phase 4b), `track_order`, `cancel_order`.
+`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 
 ## Evals
 

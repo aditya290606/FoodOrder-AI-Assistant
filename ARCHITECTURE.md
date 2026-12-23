@@ -64,7 +64,29 @@ PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
 
 ## Confirmation flow
 
-_TBD: How `preview_order` produces a deterministic cart hash and creates/returns confirmation metadata, how `acknowledge_high_value=true` is required for orders strictly above ₹2,000, and how `place_order` validates ownership (`user_id`), expiry, single-use consumption, and cart-hash match inside a transaction._
+Implemented in `backend/services/confirmations.py`, exposed via both REST (`POST /api/orders/preview`, `POST /api/orders/place`) and MCP (`preview_order`, `place_order`).
+
+### `preview_order(acknowledge_high_value=False)`
+1. Requires a non-empty cart scoped to the current user (`EMPTY_CART`).
+2. Requires the restaurant to be open (`RESTAURANT_CLOSED`).
+3. Re-runs diet and allergen safety checks on every cart item against the user's current profile (`SAFETY_VIOLATION`).
+4. Computes `subtotal_paise` from cart item snapshot prices, adds `tax_paise` (`round(subtotal_paise * TAX_RATE)`, default `5%`) and `delivery_fee_paise` (`DELIVERY_FEE_PAISE`, default `4000` paise / ₹40) to produce `total_paise`.
+5. If `total_paise > 200_000` (strictly above ₹2,000) and `acknowledge_high_value` is `False`, returns error `HIGH_VALUE_ACK_REQUIRED` and **creates no confirmation row**.
+6. Otherwise creates a `confirmations` row with random UUID `id`, `user_id`, deterministic `cart_hash`, `total_paise`, `high_value_ack`, `expires_at = now + 5 minutes` (`CONFIRMATION_TTL_SECONDS=300`), and `used_at = NULL`, returning `confirmation_id`, human-readable `summary`, `expires_at`, and `eta_minutes`.
+
+### `place_order(confirmation_id)`
+Runs inside a single database transaction with `SELECT ... FOR UPDATE` on PostgreSQL (plus a per-confirmation lock and atomic `UPDATE confirmations SET used_at = :now WHERE id = :id AND used_at IS NULL` check for SQLite/defense-in-depth). Checks execute strictly in this order; any failure rolls back, returns the exact error code, and creates **no order**:
+
+1. Confirmation exists → else `NOT_FOUND`
+2. `confirmation.user_id == current_user.id` → else `NOT_FOUND` (never reveals existence)
+3. `confirmation.expires_at > now` → else `EXPIRED`
+4. `confirmation.used_at is NULL` → else `ALREADY_USED`
+5. Current `cart_hash == confirmation.cart_hash` → else `CART_CHANGED`
+6. Re-run allergen and diet checks on every cart item → else `SAFETY_VIOLATION`
+7. If `confirmation.total_paise > 200_000`, `confirmation.high_value_ack` must be `True` → else `HIGH_VALUE_ACK_REQUIRED`
+8. Restaurant is open (`is_open == True`) → else `RESTAURANT_CLOSED`
+
+Only after all 8 checks pass, atomically inside the same transaction: mark `used_at = now`, invoke `create_order_from_confirmation(..., commit=False)` (immutable `items_snapshot` + `PLACED` event), clear the cart, commit, and return the order `id` and `status`.
 
 ## Guardrail layers
 
@@ -133,4 +155,9 @@ _Phase 4a implementation assumptions (MCP server & `preview_order`):_
 - **Structured MCP errors:** All tool handlers return `ToolResponse[T]` (`{ok, data, error: {code, message}}`) and catch domain/validation exceptions so raw stack traces are never returned to MCP clients.
 - **`place_order` stub:** Returns `{ok: false, error: {code: "NOT_IMPLEMENTED", ...}}` in Phase 4a so orders cannot be placed via MCP until Phase 4b wires full confirmation validation.
 
-_Remaining implementation assumptions (Phase 4b `place_order` confirmation validation, open-hours clock check vs `is_open`) will be recorded here as they are decided._
+_Phase 4b implementation assumptions (confirmation flow):_
+- **Confirmation TTL:** Default updated to `CONFIRMATION_TTL_SECONDS=300` (5 minutes).
+- **High-value rule:** `preview_order` fails with `HIGH_VALUE_ACK_REQUIRED` and creates no row when `total_paise > 200_000` (strictly above ₹2,000) and `acknowledge_high_value=false`. `place_order` also re-verifies `high_value_ack=true` in check #7 as defense-in-depth.
+- **Concurrency safety:** Uses `SELECT ... FOR UPDATE` on PostgreSQL, plus a process-level per-`confirmation_id` `threading.Lock` on SQLite (since SQLite ignores `FOR UPDATE`) and an atomic conditional `UPDATE ... WHERE used_at IS NULL` check on every dialect.
+
+_Remaining implementation assumptions (open-hours clock check vs `is_open`) will be recorded here as they are decided._

@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     environment: str = "development"
     gemini_api_key: str = ""
     gemini_model: str = ""
+    mcp_url: str = "http://127.0.0.1:8000/mcp"
+    max_agent_tool_calls: int = 8
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60

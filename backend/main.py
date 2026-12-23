@@ -11,7 +11,7 @@ from starlette.routing import BaseRoute, Match
 from starlette.types import Receive, Scope, Send
 
 from backend.config import Settings, get_settings
-from backend.routers import auth, cart, eval as eval_router, orders, profile, restaurants
+from backend.routers import agent, auth, cart, eval as eval_router, orders, profile, restaurants
 from backend.simulator import run_order_simulator
 from mcp_server.context import configure_mcp_runtime
 from mcp_server.server import build_mcp_asgi_app
@@ -89,6 +89,7 @@ def create_app(
     app.include_router(cart.router)
     app.include_router(orders.router)
     app.include_router(eval_router.router)
+    app.include_router(agent.router)
     app.router.routes.append(_ExactMCPRoute(mcp_asgi_app))
 
     return app

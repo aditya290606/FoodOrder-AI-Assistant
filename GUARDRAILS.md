@@ -20,4 +20,8 @@ Every guardrail below is enforced in **backend/service code** (not only in promp
 | **Strict forward-only order lifecycle & cancellation cutoff** | `backend/services/orders.py` (`ORDER_TRANSITIONS`, `CANCELLABLE_STATUSES`) | `test_lifecycle_transitions_in_order_and_cannot_skip_states`, `test_cancel_allowed_in_placed_and_accepted_rejected_once_preparing` |
 | **Dev & eval endpoints disabled by default (`404`)** | `backend/routers/orders.py` (`DEV_ENDPOINTS`), `backend/routers/eval.py` (`EVAL_ENDPOINTS`) | `test_dev_endpoint_disabled_by_default`, `test_eval_token_disabled_by_default_returns_404` |
 | **Structured MCP errors (no stack traces)** | `mcp_server/server.py` (`ToolResponse`, `_err`, `_validation_err`) | `test_mcp_tool_schemas_reject_invalid_input`, `test_mcp_end_to_end_read_cart_preview_and_place_order_stub` |
+| **Agent static system prompt (no catalog data concatenated)** | `agent/prompts/system.md`, `agent/loop.py` (`load_system_prompt`) | `test_system_prompt_file_contains_required_rules_and_no_catalog_data` |
+| **Agent explicit ask-vs-act clarification rules** | `agent/clarification.py` (`should_ask_clarifying_question`) | `test_should_ask_clarifying_question_8_cases` |
+| **Agent 8-tool-call limit per message & logging** | `agent/loop.py` (`run_agent_stream`), `agent/mcp_client.py` (`call_tool`) | `test_agent_8_tool_call_limit_enforced` |
+| **Agent `place_order` UI-confirmation gate** | `agent/loop.py` (`run_agent_stream` blocks `place_order` and pins `ui_confirmation_id`) | `test_agent_blocks_place_order_without_ui_confirmation_id` |
 | **Guardrails doc integrity** | `GUARDRAILS.md` | `test_guardrails_md_references_only_real_tests` |

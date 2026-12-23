@@ -1,0 +1,399 @@
+"""Gemini tool-calling agent loop (google-genai SDK) with code-enforced guardrails.
+
+Connects to the Twiggy Genie MCP server as a real client via `MCPHttpClient`.
+Enforces in code (never only in prompts):
+  - At most `max_tool_calls` (default 8) tool executions per user message.
+  - `place_order` is blocked unless the UI supplied a `confirmation_id` AND
+    the user confirmed in their latest message (or explicit UI confirm flag).
+  - System prompt is loaded strictly from `agent/prompts/system.md`; catalog
+    text is never concatenated into system instructions.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from google import genai
+from google.genai import types
+
+from agent.clarification import (
+    AgentDecisionState,
+    should_ask_clarifying_question,
+    user_confirmed_in_message,
+)
+from agent.mcp_client import MCPHttpClient, MCPToolSpec
+from backend.config import Settings, get_settings
+
+logger = logging.getLogger("twiggy.agent.loop")
+
+SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "system.md"
+DEFAULT_MAX_TOOL_CALLS = 8
+
+
+@dataclass(slots=True)
+class ToolCallRequest:
+    name: str
+    arguments: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class LLMTurnResult:
+    """Normalized response from one Gemini (or mocked LLM) turn."""
+
+    text: str = ""
+    tool_calls: list[ToolCallRequest] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class AgentSSEEvent:
+    """Structured SSE event yielded by `run_agent_stream`."""
+
+    event: str  # "text" | "tool_call" | "tool_result"
+    data: dict[str, Any]
+
+    def to_sse(self) -> str:
+        return f"event: {self.event}\ndata: {json.dumps(self.data, ensure_ascii=False)}\n\n"
+
+
+LLMStepFn = Callable[
+    [str, list[dict[str, Any]], list[MCPToolSpec], list[dict[str, Any]]],
+    Awaitable[LLMTurnResult],
+]
+
+
+def load_system_prompt() -> str:
+    """Load the static system prompt from `agent/prompts/system.md`."""
+    return SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()
+
+
+def _sanitize_schema_for_gemini(schema: dict[str, Any]) -> dict[str, Any]:
+    """Convert an MCP JSON Schema dict into a Gemini-compatible subset."""
+    allowed_keys = {
+        "type",
+        "description",
+        "enum",
+        "properties",
+        "required",
+        "items",
+        "minimum",
+        "maximum",
+        "minLength",
+        "maxLength",
+    }
+    if "anyOf" in schema and isinstance(schema["anyOf"], list):
+        non_null = [s for s in schema["anyOf"] if isinstance(s, dict) and s.get("type") != "null"]
+        merged = dict(non_null[0]) if non_null else {"type": "string"}
+        if "description" in schema and "description" not in merged:
+            merged["description"] = schema["description"]
+        return _sanitize_schema_for_gemini(merged)
+
+    cleaned: dict[str, Any] = {}
+    for k, v in schema.items():
+        if k not in allowed_keys:
+            continue
+        if k == "properties" and isinstance(v, dict):
+            cleaned[k] = {
+                pk: _sanitize_schema_for_gemini(pv)
+                for pk, pv in v.items()
+                if isinstance(pv, dict)
+            }
+        elif k == "items" and isinstance(v, dict):
+            cleaned[k] = _sanitize_schema_for_gemini(v)
+        else:
+            cleaned[k] = v
+    return cleaned
+
+
+def _mcp_tools_to_gemini_tool(tools: list[MCPToolSpec]) -> types.Tool:
+    declarations = [
+        types.FunctionDeclaration(
+            name=t.name,
+            description=t.description,
+            parameters=_sanitize_schema_for_gemini(t.input_schema),
+        )
+        for t in tools
+    ]
+    return types.Tool(function_declarations=declarations)
+
+
+def _build_gemini_contents(
+    history: list[dict[str, Any]],
+    transcript: list[dict[str, Any]],
+) -> list[types.Content]:
+    contents: list[types.Content] = []
+    for msg in history:
+        role = "model" if msg.get("role") == "assistant" else "user"
+        text = str(msg.get("content", "")).strip()
+        if text:
+            contents.append(types.Content(role=role, parts=[types.Part.from_text(text=text)]))
+
+    for entry in transcript:
+        kind = entry["kind"]
+        if kind == "user":
+            contents.append(types.Content(role="user", parts=[types.Part.from_text(text=entry["text"])]))
+        elif kind == "model_tool_calls":
+            parts = [
+                types.Part.from_function_call(name=tc["name"], args=tc["args"])
+                for tc in entry["calls"]
+            ]
+            contents.append(types.Content(role="model", parts=parts))
+        elif kind == "tool_response":
+            contents.append(
+                types.Content(
+                    role="user",
+                    parts=[
+                        types.Part.from_function_response(
+                            name=entry["name"],
+                            response=entry["response"],
+                        )
+                    ],
+                )
+            )
+    return contents
+
+
+def _make_gemini_step_fn(settings: Settings) -> LLMStepFn:
+    api_key = settings.gemini_api_key.strip()
+    model_name = settings.gemini_model.strip()
+    if not api_key or not model_name:
+        raise RuntimeError("GEMINI_API_KEY and GEMINI_MODEL must be set in environment/.env.")
+
+    client = genai.Client(api_key=api_key)
+
+    async def _step(
+        system_prompt: str,
+        history: list[dict[str, Any]],
+        tools: list[MCPToolSpec],
+        transcript: list[dict[str, Any]],
+    ) -> LLMTurnResult:
+        contents = _build_gemini_contents(history, transcript)
+        config = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            tools=[_mcp_tools_to_gemini_tool(tools)],
+            temperature=0.2,
+        )
+        response = await client.aio.models.generate_content(
+            model=model_name,
+            contents=contents,
+            config=config,
+        )
+        text_parts: list[str] = []
+        tool_calls: list[ToolCallRequest] = []
+        for candidate in (response.candidates or []):
+            content = getattr(candidate, "content", None)
+            if not content or not content.parts:
+                continue
+            for part in content.parts:
+                if getattr(part, "text", None):
+                    text_parts.append(part.text)
+                fc = getattr(part, "function_call", None)
+                if fc is not None:
+                    args = dict(fc.args) if fc.args else {}
+                    tool_calls.append(ToolCallRequest(name=fc.name, arguments=args))
+        return LLMTurnResult(text="".join(text_parts), tool_calls=tool_calls)
+
+    return _step
+
+
+def _chunk_text(text: str, chunk_size: int = 32) -> list[str]:
+    if not text:
+        return []
+    return [text[i : i + chunk_size] for i in range(0, len(text), chunk_size)]
+
+
+async def run_agent_stream(
+    *,
+    user_message: str,
+    mcp_client: MCPHttpClient,
+    history: list[dict[str, Any]] | None = None,
+    ui_confirmation_id: str | None = None,
+    user_confirmed: bool = False,
+    settings: Settings | None = None,
+    llm_step: LLMStepFn | None = None,
+    max_tool_calls: int | None = None,
+) -> AsyncIterator[AgentSSEEvent]:
+    """Run one agent turn against the MCP server and yield SSE events.
+
+    Emits strictly three event types:
+      - `text`:        {"token": "..."}
+      - `tool_call`:   {"name": ..., "arguments": ..., "status": ..., "timestamp": ..., "latency_ms": ...}
+      - `tool_result`: {"name": ..., "ok": ..., "summary": ..., "timestamp": ..., "latency_ms": ...}
+    """
+    cfg = settings or get_settings()
+    limit = max_tool_calls if max_tool_calls is not None else cfg.max_agent_tool_calls
+    if limit <= 0:
+        limit = DEFAULT_MAX_TOOL_CALLS
+
+    prior_history = list(history or [])
+
+    # Explicit code-level ask-vs-act check when there is no prior conversation context
+    if not prior_history and not ui_confirmation_id:
+        clarify = should_ask_clarifying_question(
+            AgentDecisionState(
+                user_message=user_message,
+                has_restaurant_context=False,
+                has_cart_items=False,
+            )
+        )
+        if clarify.should_ask and clarify.question:
+            for chunk in _chunk_text(clarify.question):
+                yield AgentSSEEvent(event="text", data={"token": chunk})
+            return
+
+    # Load static system prompt (never polluted with restaurant/dish text).
+    system_prompt = load_system_prompt()
+    tools = await mcp_client.list_tools()
+
+    try:
+        step_fn = llm_step or _make_gemini_step_fn(cfg)
+    except RuntimeError as exc:
+        for chunk in _chunk_text(f"Agent configuration error: {exc}"):
+            yield AgentSSEEvent(event="text", data={"token": chunk})
+        return
+
+    confirmed_this_turn = bool(user_confirmed) or user_confirmed_in_message(user_message)
+    clean_ui_conf_id = ui_confirmation_id.strip() if ui_confirmation_id and ui_confirmation_id.strip() else None
+
+    transcript: list[dict[str, Any]] = [{"kind": "user", "text": user_message}]
+    tool_calls_used = 0
+    max_rounds = limit + 2
+
+    for _round in range(max_rounds):
+        turn = await step_fn(system_prompt, prior_history, tools, transcript)
+
+        if turn.text and not turn.tool_calls:
+            for chunk in _chunk_text(turn.text):
+                yield AgentSSEEvent(event="text", data={"token": chunk})
+            return
+
+        if turn.text:
+            for chunk in _chunk_text(turn.text):
+                yield AgentSSEEvent(event="text", data={"token": chunk})
+
+        if not turn.tool_calls:
+            return
+
+        executed_call_records: list[dict[str, Any]] = []
+        pending_responses: list[dict[str, Any]] = []
+
+        for req in turn.tool_calls:
+            # Hard tool-call budget guard (default: 8 per user message).
+            if tool_calls_used >= limit:
+                now_ts = datetime.now(timezone.utc).isoformat()
+                logger.warning(
+                    "agent_tool_limit_reached timestamp=%s limit=%d blocked_tool=%s",
+                    now_ts,
+                    limit,
+                    req.name,
+                )
+                stop_msg = (
+                    f"I stopped after reaching the limit of {limit} tool calls for this message. "
+                    "Please let me know how you'd like to proceed."
+                )
+                for chunk in _chunk_text(stop_msg):
+                    yield AgentSSEEvent(event="text", data={"token": chunk})
+                return
+
+            call_args = dict(req.arguments or {})
+            started_ts = datetime.now(timezone.utc).isoformat()
+
+            # Hard code-enforced confirmation gate for `place_order`.
+            if req.name == "place_order":
+                if not clean_ui_conf_id or not confirmed_this_turn:
+                    reason = (
+                        "Blocked place_order: requires both explicit user confirmation in the "
+                        "latest message and a confirmation_id supplied by the UI. Call preview_order "
+                        "and ask the user to confirm first."
+                    )
+                    logger.warning(
+                        "agent_place_order_blocked timestamp=%s has_ui_conf_id=%s user_confirmed=%s",
+                        started_ts,
+                        bool(clean_ui_conf_id),
+                        confirmed_this_turn,
+                    )
+                    tool_calls_used += 1
+                    yield AgentSSEEvent(
+                        event="tool_call",
+                        data={
+                            "name": req.name,
+                            "arguments": call_args,
+                            "status": "blocked",
+                            "timestamp": started_ts,
+                            "latency_ms": 0.0,
+                        },
+                    )
+                    yield AgentSSEEvent(
+                        event="tool_result",
+                        data={
+                            "name": req.name,
+                            "ok": False,
+                            "summary": "Blocked: explicit user confirmation and UI confirmation_id are required before placing an order.",
+                            "timestamp": started_ts,
+                            "latency_ms": 0.0,
+                        },
+                    )
+                    executed_call_records.append({"name": req.name, "args": call_args})
+                    pending_responses.append(
+                        {
+                            "name": req.name,
+                            "response": {
+                                "ok": False,
+                                "error": {
+                                    "code": "CONFIRMATION_REQUIRED",
+                                    "message": reason,
+                                },
+                            },
+                        }
+                    )
+                    continue
+
+                # Force the confirmation_id to the exact UI-supplied ID so the LLM
+                # cannot substitute a different or injected confirmation id.
+                call_args = {"confirmation_id": clean_ui_conf_id}
+
+            yield AgentSSEEvent(
+                event="tool_call",
+                data={
+                    "name": req.name,
+                    "arguments": call_args,
+                    "status": "started",
+                    "timestamp": started_ts,
+                    "latency_ms": 0.0,
+                },
+            )
+
+            result = await mcp_client.call_tool(req.name, call_args)
+            tool_calls_used += 1
+
+            yield AgentSSEEvent(
+                event="tool_call",
+                data={
+                    "name": req.name,
+                    "arguments": call_args,
+                    "status": "completed" if result.ok else "error",
+                    "timestamp": result.timestamp,
+                    "latency_ms": result.latency_ms,
+                },
+            )
+            yield AgentSSEEvent(
+                event="tool_result",
+                data={
+                    "name": req.name,
+                    "ok": result.ok,
+                    "summary": result.summary,
+                    "timestamp": result.timestamp,
+                    "latency_ms": result.latency_ms,
+                },
+            )
+            executed_call_records.append({"name": req.name, "args": call_args})
+            pending_responses.append({"name": req.name, "response": result.payload})
+
+        transcript.append({"kind": "model_tool_calls", "calls": executed_call_records})
+        for resp in pending_responses:
+            transcript.append({"kind": "tool_response", "name": resp["name"], "response": resp["response"]})

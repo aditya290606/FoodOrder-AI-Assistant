@@ -288,3 +288,19 @@ class PreviewOrderRead(BaseModel):
     expires_at: datetime
     summary: str
     message: str
+
+
+class ChatMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class AgentChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[ChatMessage] = Field(default_factory=list)
+    confirmation_id: str | None = Field(default=None, max_length=64)
+    user_confirmed: bool = False

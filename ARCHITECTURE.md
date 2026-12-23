@@ -7,7 +7,8 @@ _Placeholder design document. Sections will be filled in and kept accurate as ea
 - **Commerce REST API (`/backend`)**: FastAPI app (`backend/main.py`), SQLAlchemy 2.x ORM (`backend/models.py`), Pydantic v2 schemas (`backend/schemas.py`), Alembic migrations (`alembic/`), background order simulator (`backend/simulator.py`), and shared service layer (`backend/services/`).
 - **MCP Server (`/mcp_server`)**: Official MCP Python SDK (`mcp` / `FastMCP`) served over **Streamable HTTP** at `/mcp` and **mounted directly inside the FastAPI app** via `_ExactMCPRoute` (no trailing-slash `307` redirect on `/mcp`). Wrapped in `BearerAuthMCPMiddleware`, which validates the JWT and binds `user_id` via `ContextVar` before any MCP request runs. Every tool calls the exact same `backend/services/*` functions as REST.
 - **Database**: PostgreSQL 16 (`docker-compose.yml` locally, Neon in production); SQLite fallback supported for unit tests.
-- **Planned**: Gemini tool-calling agent (`/agent`), Next.js TypeScript frontend (`/genie`), and end-to-end evals (`/evals`).
+- **Gemini Agent (`/agent`)**: Tool-calling loop (`agent/loop.py`) using the `google-genai` SDK (`GEMINI_MODEL`, `GEMINI_API_KEY` from env), static system prompt (`agent/prompts/system.md`), explicit ask-vs-act rules (`agent/clarification.py`), and Streamable HTTP MCP client (`agent/mcp_client.py`) connected to `/mcp` as a real client. Exposed via SSE at `POST /api/agent/chat`.
+- **Planned**: Next.js TypeScript frontend (`/genie`) and end-to-end evals (`/evals`).
 
 ## Data model
 
@@ -168,5 +169,11 @@ _Phase 5 implementation assumptions (guardrails):_
 - **`text_data` field replaces raw `description`:** `RestaurantSearchItem` exposes restaurant description exclusively under `text_data` wrapped in `<untrusted_restaurant_data>...</untrusted_restaurant_data>` (no raw `description` field on API/MCP outputs). `DishMenuItem` also includes `text_data` (wrapped empty string while dishes have no description/notes in the seed dataset).
 - **Delimiter breakout escaping:** `wrap_untrusted_text()` escapes literal `<untrusted_restaurant_data>` and `</untrusted_restaurant_data>` substrings inside catalog text before wrapping.
 - **Soft vs hard budget limits:** `user.default_budget` (rupees) is a **soft limit** — exceeding it sets `budget_exceeded=true`, `budget_limit_paise`, and a warning in `preview_order` without blocking confirmation. The **hard limit** of strictly `> ₹2,000` (`200_000` paise) always blocks without `acknowledge_high_value=true`, regardless of `default_budget`.
+
+_Phase 6a implementation assumptions (Genie agent backend):_
+- **MCP client connection:** `MCPHttpClient` calls `MCP_URL` (default `http://127.0.0.1:8000/mcp`) with the user's Bearer JWT over Streamable HTTP JSON-RPC. Tests inject `httpx.ASGITransport(app=app)` via `app.state.mcp_transport` so agent → MCP → service calls run in-process without binding a port.
+- **SSE event types:** `POST /api/agent/chat` emits strictly three event types: `text` (`{token}`), `tool_call` (`{name, arguments, status, timestamp, latency_ms}`), and `tool_result` (`{name, ok, summary, timestamp, latency_ms}` — concise summary, never raw catalog payloads).
+- **Hard tool-call limit:** `MAX_AGENT_TOOL_CALLS=8` per user message; reaching the limit stops the loop immediately and tells the user.
+- **Agent `place_order` gate:** Code-level guard blocks `place_order` unless BOTH the UI supplied `confirmation_id` AND the user confirmed in the latest message (`user_confirmed=true` or explicit non-negated confirmation intent). When allowed, `confirmation_id` is pinned strictly to the UI-supplied value so the LLM cannot substitute another ID.
 
 _Remaining implementation assumptions (open-hours clock check vs `is_open`) will be recorded here as they are decided._

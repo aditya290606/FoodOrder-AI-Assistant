@@ -44,7 +44,20 @@ eta_minutes    = round(prep_time_minutes + travel_minutes)
 
 ## Order lifecycle
 
-_TBD: State transitions (e.g., draft cart → previewed → confirmed → placed → rejected/cancelled) and invariants enforced at each transition, including `is_open` and open-hours checks._
+Implemented in `backend/services/orders.py` and `backend/simulator.py`:
+
+```text
+PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
+   \         /
+    -> CANCELLED
+```
+
+- **Strict forward-only transitions:** `advance_order_status` advances exactly one state using `ORDER_TRANSITIONS`. Terminal states (`DELIVERED`, `CANCELLED`) cannot be advanced. Optional `expected_current_status` prevents skipping states.
+- **Cancellation:** Allowed **only** in `PLACED` or `ACCEPTED`. Rejected with HTTP `409` once `PREPARING` or later. Writes a `CANCELLED` row to `order_events`.
+- **Event log:** Every transition (`PLACED`, `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`) appends an immutable `order_events` row with `{from, to}` payload.
+- **Immutable item snapshots:** `create_order_from_confirmation` copies dish prices, names, quantities, diet flags, and allergens into `orders.items_snapshot` (never referencing live dish rows), validates restaurant openness and diet/allergen safety, consumes the confirmation (`used_at`), and clears the cart. It is **never** exposed directly as a REST endpoint.
+- **Background simulator:** `asyncio` task started in FastAPI `lifespan` when `ENABLE_ORDER_SIMULATOR=true`, advancing each active order by one state every `SIM_STEP_SECONDS` (default `20`).
+- **Dev endpoint:** `POST /api/dev/orders/{id}/advance` is disabled (`404`) unless `DEV_ENDPOINTS=true`.
 
 ## Confirmation flow
 
@@ -100,4 +113,10 @@ _Phase 3b implementation assumptions (carts):_
 - **`cart_hash()` definition:** Deterministic SHA-256 hex digest over canonical JSON (`sort_keys=True, separators=(",", ":")`) of `restaurant_id` and the sorted list of `{dish_id, quantity, unit_price_paise}` entries. Empty carts return `None`.
 - **Cross-user item access:** `update_quantity` and `remove_item` filter strictly by `Cart.user_id == user.id` and return HTTP `404` when an item belongs to another user (avoiding existence leaks).
 
-_Remaining implementation assumptions (delivery fees/taxes, confirmation flow, open-hours clock check vs `is_open`) will be recorded here as they are decided._
+_Phase 3c implementation assumptions (orders & lifecycle):_
+- **`order_status_enum` updated via migration `0002_add_accepted_order_status`:** Added `accepted` between `placed` and `preparing` on both PostgreSQL (`ALTER TYPE ... ADD VALUE`) and SQLite (`batch_alter_table`).
+- **Order ETA `prep_time_minutes`:** For placed orders, `eta_minutes` uses `max(prep_minutes)` across the ordered items plus Haversine travel time (`distance_km * MINUTES_PER_KM`).
+- **Dev-only advance route:** `POST /api/dev/orders/{id}/advance` returns `404` when `DEV_ENDPOINTS=false` (default), keeping it hidden in production.
+- **Simulator toggle:** `ENABLE_ORDER_SIMULATOR=true` by default at app startup; tests set `enable_order_simulator=False` and call `advance_active_orders()` or `/api/dev/orders/{id}/advance` deterministically.
+
+_Remaining implementation assumptions (delivery fees/taxes, confirmation preview API, open-hours clock check vs `is_open`) will be recorded here as they are decided._

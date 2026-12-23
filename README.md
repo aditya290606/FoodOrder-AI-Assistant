@@ -8,7 +8,7 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: Phase 3b complete (scaffolding, dataset audit, models, Alembic migration, idempotent seed, `/health`, Argon2/JWT auth, scoped profile endpoints, restaurant search with ETA & pagination, menu safety flagging, and user-scoped carts with `cart_hash`). Order preview/confirmation/placement, MCP server, agent, frontend, and evals are pending._
+_Status: Phase 3c complete (scaffolding, dataset audit, models, Alembic migrations, idempotent seed, `/health`, Argon2/JWT auth, scoped profile endpoints, restaurant search with ETA & pagination, menu safety flagging, user-scoped carts with `cart_hash`, and order lifecycle/events/simulator). Confirmation preview/place_order API, MCP server, agent, frontend, and evals are pending._
 
 ## Quick start
 
@@ -105,6 +105,22 @@ curl -X PUT http://127.0.0.1:8000/api/cart/items/<item_id> `
 curl -X DELETE http://127.0.0.1:8000/api/cart/items/<item_id> -H "Authorization: Bearer <access_token>"
 curl -X DELETE http://127.0.0.1:8000/api/cart -H "Authorization: Bearer <access_token>"
 ```
+
+### Order endpoints (require Bearer token)
+
+```powershell
+# List your orders / inspect a single order (includes order_events history)
+curl http://127.0.0.1:8000/api/orders -H "Authorization: Bearer <access_token>"
+curl http://127.0.0.1:8000/api/orders/<order_id> -H "Authorization: Bearer <access_token>"
+
+# Cancel (allowed only in PLACED or ACCEPTED; returns 409 once PREPARING)
+curl -X POST http://127.0.0.1:8000/api/orders/<order_id>/cancel -H "Authorization: Bearer <access_token>"
+
+# Dev/admin-only single-step transition (disabled / 404 unless DEV_ENDPOINTS=true)
+curl -X POST http://127.0.0.1:8000/api/dev/orders/<order_id>/advance
+```
+
+Orders advance automatically in the background every `SIM_STEP_SECONDS` (default `20`): `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. `create_order_from_confirmation` is intentionally internal to the service layer (not a REST endpoint).
 
 ## Connect an MCP client
 

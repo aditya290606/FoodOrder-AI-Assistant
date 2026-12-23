@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from backend.models import DietEnum, VegTypeEnum
+from backend.models import DietEnum, OrderStatusEnum, VegTypeEnum
 
 
 def _normalize_allergens(values: list[str]) -> list[str]:
@@ -191,3 +191,39 @@ class CartRead(BaseModel):
     item_count: int
     subtotal_paise: int
     cart_hash: str | None = None
+
+
+class OrderEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    order_id: str
+    event_type: str
+    payload: dict[str, object]
+    created_at: datetime
+
+
+class OrderRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    restaurant_id: str
+    confirmation_id: str
+    status: OrderStatusEnum
+    delivery_address: str
+    subtotal_paise: int
+    tax_paise: int
+    delivery_fee_paise: int
+    total_paise: int
+    eta_minutes: int
+    items_snapshot: list[dict[str, object]]
+    created_at: datetime
+    updated_at: datetime
+    events: list[OrderEventRead] = Field(default_factory=list)
+
+
+class AdvanceOrderRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_status: OrderStatusEnum | None = None

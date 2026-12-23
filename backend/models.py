@@ -50,6 +50,7 @@ class VegTypeEnum(str, enum.Enum):
 
 class OrderStatusEnum(str, enum.Enum):
     placed = "placed"
+    accepted = "accepted"
     preparing = "preparing"
     out_for_delivery = "out_for_delivery"
     delivered = "delivered"

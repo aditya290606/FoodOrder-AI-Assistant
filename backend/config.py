@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     confirmation_ttl_seconds: int = 600
     high_value_threshold_paise: int = 200_000  # ₹2,000
     minutes_per_km: float = 4.0
+    sim_step_seconds: int = 20
+    dev_endpoints: bool = False
+    enable_order_simulator: bool = True
 
 
 @lru_cache

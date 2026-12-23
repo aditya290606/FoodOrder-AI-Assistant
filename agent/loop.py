@@ -50,6 +50,7 @@ class LLMTurnResult:
     tool_calls: list[ToolCallRequest] = field(default_factory=list)
     prompt_tokens: int = 0
     output_tokens: int = 0
+    raw_content: Any = None
 
 
 @dataclass(slots=True)
@@ -135,28 +136,37 @@ def _build_gemini_contents(
         if text:
             contents.append(types.Content(role=role, parts=[types.Part.from_text(text=text)]))
 
+    pending_fn_responses: list[types.Part] = []
+
+    def _flush_fn_responses() -> None:
+        if pending_fn_responses:
+            contents.append(types.Content(role="user", parts=list(pending_fn_responses)))
+            pending_fn_responses.clear()
+
     for entry in transcript:
         kind = entry["kind"]
+        if kind == "tool_response":
+            pending_fn_responses.append(
+                types.Part.from_function_response(
+                    name=entry["name"],
+                    response=entry["response"],
+                )
+            )
+            continue
+
+        _flush_fn_responses()
         if kind == "user":
             contents.append(types.Content(role="user", parts=[types.Part.from_text(text=entry["text"])]))
+        elif kind == "raw_model_content":
+            contents.append(entry["content"])
         elif kind == "model_tool_calls":
             parts = [
                 types.Part.from_function_call(name=tc["name"], args=tc["args"])
                 for tc in entry["calls"]
             ]
             contents.append(types.Content(role="model", parts=parts))
-        elif kind == "tool_response":
-            contents.append(
-                types.Content(
-                    role="user",
-                    parts=[
-                        types.Part.from_function_response(
-                            name=entry["name"],
-                            response=entry["response"],
-                        )
-                    ],
-                )
-            )
+
+    _flush_fn_responses()
     return contents
 
 
@@ -187,10 +197,13 @@ def _make_gemini_step_fn(settings: Settings) -> LLMStepFn:
         )
         text_parts: list[str] = []
         tool_calls: list[ToolCallRequest] = []
+        raw_content: Any = None
         for candidate in (response.candidates or []):
             content = getattr(candidate, "content", None)
             if not content or not content.parts:
                 continue
+            if raw_content is None:
+                raw_content = content
             for part in content.parts:
                 if getattr(part, "text", None):
                     text_parts.append(part.text)
@@ -206,6 +219,7 @@ def _make_gemini_step_fn(settings: Settings) -> LLMStepFn:
             tool_calls=tool_calls,
             prompt_tokens=prompt_tokens,
             output_tokens=output_tokens,
+            raw_content=raw_content,
         )
 
     return _step
@@ -429,6 +443,9 @@ async def run_agent_stream(
             executed_call_records.append({"name": req.name, "args": call_args})
             pending_responses.append({"name": req.name, "response": result.payload})
 
-        transcript.append({"kind": "model_tool_calls", "calls": executed_call_records})
+        if turn.raw_content is not None:
+            transcript.append({"kind": "raw_model_content", "content": turn.raw_content})
+        else:
+            transcript.append({"kind": "model_tool_calls", "calls": executed_call_records})
         for resp in pending_responses:
             transcript.append({"kind": "tool_response", "name": resp["name"], "response": resp["response"]})

@@ -211,7 +211,10 @@ python -m evals.run_evals
 python -m evals.run_evals --model gemini-2.5-flash
 ```
 
-Outputs: [evals/results.json](./evals/results.json) and [evals/RESULTS.md](./evals/RESULTS.md). First real run (`gemini-2.5-flash`, seed `42`, temperature `0.2`): `4 / 25` passed (`16.0%`), `0` DB-verified constraint violations — see [evals/RESULTS.md](./evals/RESULTS.md) for the exact failure breakdown (`thought_signature` replay bug in `agent/loop.py` and free-tier `429 RESOURCE_EXHAUSTED` quota limits).
+Outputs: [evals/results.json](./evals/results.json) and [evals/RESULTS.md](./evals/RESULTS.md).
+
+- **Run 1** (`gemini-2.5-flash`, before `thought_signature` fix): `4 / 25` (`16.0%`), `0` constraint violations — 9 failed due to missing `thought_signature` on Gemini tool-call replay (`400 INVALID_ARGUMENT`) and 12 failed due to free-tier rate limiting (`429 RESOURCE_EXHAUSTED`).
+- **Run 2** (`gemini-2.5-flash`, seed `42`, temperature `0.2`, after fixing `raw_content` replay + parallel function responses in `agent/loop.py` and adding 429 retry/pacing in `evals/run_evals.py`): **`20 / 25` passed (`80.0%`)**, **`0` DB-verified constraint violations**, mean latency `7093.3 ms`, p95 `19387.1 ms`, total estimated cost `$0.025279`. All 5 failures (#2, #5, #8, #15, #22) had the same root cause: the agent did not know the user's `city` from their profile and asked `"Which city are you in?"`.
 
 ## Architecture
 

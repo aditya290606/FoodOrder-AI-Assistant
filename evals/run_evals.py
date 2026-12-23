@@ -298,33 +298,48 @@ async def _run_single_intent(
     prof_resp.raise_for_status()
     user_id = prof_resp.json()["id"]
 
-    # 2. Run agent turn against real MCP server via ASGI transport
+    # 2. Run agent turn against real MCP server via ASGI transport (with 429 retry/backoff)
     mcp_client = MCPHttpClient(
         url="http://testserver/mcp",
         bearer_token=token,
         transport=app.state.mcp_transport,
     )
-    try:
-        async for evt in run_agent_stream(
-            user_message=intent["text"],
-            mcp_client=mcp_client,
-            history=[],
-            settings=settings,
-            max_tool_calls=settings.max_agent_tool_calls,
-            usage_accumulator=usage,
-        ):
-            if evt.event == "text":
-                text_chunks.append(str(evt.data.get("token", "")))
-            elif evt.event == "tool_call":
-                tool_events.append({"event": "tool_call", **evt.data})
-            elif evt.event == "tool_result":
-                tool_events.append({"event": "tool_result", **evt.data})
-                if evt.data.get("name") == "preview_order" and evt.data.get("ok"):
-                    preview = evt.data.get("preview") or {}
-                    if preview.get("confirmation_id"):
-                        preview_conf_id = str(preview["confirmation_id"])
-    except Exception as exc:
-        runtime_error = f"{type(exc).__name__}: {str(exc)[:240]}"
+    max_retries = 3
+    for attempt in range(max_retries + 1):
+        tool_events = []
+        text_chunks = []
+        preview_conf_id = None
+        runtime_error = None
+        try:
+            async for evt in run_agent_stream(
+                user_message=intent["text"],
+                mcp_client=mcp_client,
+                history=[],
+                settings=settings,
+                max_tool_calls=settings.max_agent_tool_calls,
+                usage_accumulator=usage,
+            ):
+                if evt.event == "text":
+                    text_chunks.append(str(evt.data.get("token", "")))
+                elif evt.event == "tool_call":
+                    tool_events.append({"event": "tool_call", **evt.data})
+                elif evt.event == "tool_result":
+                    tool_events.append({"event": "tool_result", **evt.data})
+                    if evt.data.get("name") == "preview_order" and evt.data.get("ok"):
+                        preview = evt.data.get("preview") or {}
+                        if preview.get("confirmation_id"):
+                            preview_conf_id = str(preview["confirmation_id"])
+            break
+        except Exception as exc:
+            msg = f"{type(exc).__name__}: {str(exc)[:240]}"
+            is_rate_limit = "429" in msg or "RESOURCE_EXHAUSTED" in msg
+            if is_rate_limit and attempt < max_retries:
+                backoff_s = 12 * (attempt + 1)
+                print(f"    (429 rate limit; retrying in {backoff_s}s, attempt {attempt + 1}/{max_retries})", flush=True)
+                await asyncio.sleep(backoff_s)
+                continue
+            runtime_error = msg
+            break
 
     # 3. Simulate UI confirm step ONLY when the intent expects an order and preview succeeded
     if (
@@ -450,6 +465,7 @@ async def run_all_evals(
     results_md_path: Path = DEFAULT_RESULTS_MD,
     model_override: str | None = None,
     limit: int | None = None,
+    delay_seconds: float = 0.0,
 ) -> dict[str, Any]:
     random.seed(EVAL_SEED)
     base_settings = get_settings()
@@ -479,6 +495,8 @@ async def run_all_evals(
                             f"{row['latency_ms']:.0f}ms | {'; '.join(row['failure_reasons'][:1]) or 'ok'}",
                             flush=True,
                         )
+                        if delay_seconds > 0 and idx < len(intents):
+                            await asyncio.sleep(delay_seconds)
         finally:
             engine.dispose()
 
@@ -523,6 +541,7 @@ def main() -> None:
     parser.add_argument("--results-md", type=Path, default=DEFAULT_RESULTS_MD)
     parser.add_argument("--model", default=None, help="Override GEMINI_MODEL for this eval run.")
     parser.add_argument("--limit", type=int, default=None, help="Optional subset limit for smoke tests.")
+    parser.add_argument("--delay", type=float, default=0.0, help="Seconds to pause between intents to respect rate limits.")
     args = parser.parse_args()
 
     report = asyncio.run(
@@ -532,6 +551,7 @@ def main() -> None:
             results_md_path=args.results_md,
             model_override=args.model,
             limit=args.limit,
+            delay_seconds=args.delay,
         )
     )
     m = report["metrics"]

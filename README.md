@@ -95,7 +95,7 @@ Allowed `diet` values: `veg`, `nonveg`, `jain`, `eggetarian` (anything else retu
 
 ### Eval test token (`EVAL_ENDPOINTS=true` required)
 
-Disabled (`404`) by default. When enabled, provisions a fresh user with a generated email and random password and returns exactly `{"token": "<jwt>"}`:
+Disabled (`404`) by default. Set `EVAL_ENDPOINTS=true` in production **when required for the hidden evaluation suite** (see [DEPLOY.md](./DEPLOY.md)), and keep `DEV_ENDPOINTS=false`. When enabled, `POST /api/eval/token` provisions a fresh user with a generated email and random password and returns exactly `{"token": "<jwt>"}`:
 
 ```powershell
 curl -X POST http://127.0.0.1:8000/api/eval/token `
@@ -226,9 +226,9 @@ Outputs: [evals/results.json](./evals/results.json) and [evals/RESULTS.md](./eva
 - **Run 1** (`gemini-2.5-flash`, before `thought_signature` fix): `4 / 25` (`16.0%`), `0` constraint violations — 9 failed due to missing `thought_signature` on Gemini tool-call replay (`400 INVALID_ARGUMENT`) and 12 failed due to free-tier rate limiting (`429 RESOURCE_EXHAUSTED`).
 - **Run 2** (`gemini-2.5-flash`, seed `42`, temperature `0.2`, after fixing `raw_content` replay + parallel function responses in `agent/loop.py` and adding 429 retry/pacing in `evals/run_evals.py`): **`20 / 25` passed (`80.0%`)**, **`0` DB-verified constraint violations**, mean latency `7093.3 ms`, p95 `19387.1 ms`, total estimated cost `$0.025279`. All 5 failures (#2, #5, #8, #15, #22) had the same root cause: the agent did not know the user's `city` from their profile and asked `"Which city are you in?"`.
 
-## Architecture
+## Architecture & Deployment
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for components, data model, ETA formula, order lifecycle, confirmation flow, guardrail layers, and assumptions, and [GUARDRAILS.md](./GUARDRAILS.md) for the full guardrail-to-test matrix.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for components, data model, ETA formula, order lifecycle, confirmation flow, guardrail layers, and assumptions, [GUARDRAILS.md](./GUARDRAILS.md) for the full guardrail-to-test matrix, and [DEPLOY.md](./DEPLOY.md) for Render/Railway, Neon, and Vercel deployment instructions.
 
 ## Known limitations
 

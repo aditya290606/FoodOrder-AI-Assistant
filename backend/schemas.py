@@ -227,3 +227,26 @@ class AdvanceOrderRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     expected_status: OrderStatusEnum | None = None
+
+
+class EvalTokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    diet: DietEnum
+    allergens: list[str] = Field(default_factory=list)
+    city: str = Field(default="", max_length=100)
+    budget: int | None = Field(default=None, gt=0)
+
+    @field_validator("allergens")
+    @classmethod
+    def clean_allergens(cls, value: list[str]) -> list[str]:
+        return _normalize_allergens(value)
+
+    @field_validator("city")
+    @classmethod
+    def strip_city(cls, value: str) -> str:
+        return value.strip()
+
+
+class EvalTokenResponse(BaseModel):
+    token: str

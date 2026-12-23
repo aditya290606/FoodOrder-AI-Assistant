@@ -119,4 +119,7 @@ _Phase 3c implementation assumptions (orders & lifecycle):_
 - **Dev-only advance route:** `POST /api/dev/orders/{id}/advance` returns `404` when `DEV_ENDPOINTS=false` (default), keeping it hidden in production.
 - **Simulator toggle:** `ENABLE_ORDER_SIMULATOR=true` by default at app startup; tests set `enable_order_simulator=False` and call `advance_active_orders()` or `/api/dev/orders/{id}/advance` deterministically.
 
+_Phase 3d implementation assumptions (eval test token):_
+- **`POST /api/eval/token`:** Disabled (`404`) unless `EVAL_ENDPOINTS=true`. Generates a unique synthetic email (`eval-<uuid>@eval.example.com`) and random 32-byte URL-safe password hashed with Argon2id via `signup_user`, stores `default_budget = budget` and normalized `allergens`, and returns strictly `{"token": "<jwt>"}`. The token uses the same HS256 JWT format and `user_id`/`sub`/`exp` claims as `/api/auth/login` so it works identically for REST and MCP endpoints.
+
 _Remaining implementation assumptions (delivery fees/taxes, confirmation preview API, open-hours clock check vs `is_open`) will be recorded here as they are decided._

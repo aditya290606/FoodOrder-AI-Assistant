@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     minutes_per_km: float = 4.0
     sim_step_seconds: int = 20
     dev_endpoints: bool = False
+    eval_endpoints: bool = False
     enable_order_simulator: bool = True
 
 

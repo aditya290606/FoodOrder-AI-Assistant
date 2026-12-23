@@ -75,6 +75,16 @@ curl -X PUT http://127.0.0.1:8000/api/me/profile `
 
 Allowed `diet` values: `veg`, `nonveg`, `jain`, `eggetarian` (anything else returns HTTP `422`).
 
+### Eval test token (`EVAL_ENDPOINTS=true` required)
+
+Disabled (`404`) by default. When enabled, provisions a fresh user with a generated email and random password and returns exactly `{"token": "<jwt>"}`:
+
+```powershell
+curl -X POST http://127.0.0.1:8000/api/eval/token `
+  -H "Content-Type: application/json" `
+  -d '{"diet":"jain","allergens":["peanut"],"city":"Mumbai","budget":450}'
+```
+
 ### Catalog search & menus (require Bearer token)
 
 ```powershell

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from backend.config import Settings, get_settings
-from backend.routers import auth, cart, orders, profile, restaurants
+from backend.routers import auth, cart, eval as eval_router, orders, profile, restaurants
 from backend.simulator import run_order_simulator
 
 
@@ -51,6 +51,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     app.include_router(restaurants.router)
     app.include_router(cart.router)
     app.include_router(orders.router)
+    app.include_router(eval_router.router)
 
     return app
 

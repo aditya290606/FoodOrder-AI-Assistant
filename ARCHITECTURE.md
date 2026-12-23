@@ -100,6 +100,22 @@ Layered defenses documented in full in [GUARDRAILS.md](./GUARDRAILS.md):
 3. **MCP & agent boundary (`mcp_server/`, `agent/`):** Bearer JWT middleware runs before any MCP handler; Pydantic v2 schemas reject invalid tool arguments; structured `{ok, data, error: {code, message}}` outputs prevent stack-trace leaks; static system prompt (`agent/prompts/system.md`) never includes catalog text; code-level `should_ask_clarifying_question()`, 8-tool-call cap, and UI-confirmation gate on `place_order`.
 4. **UI confirm separation (`/genie`):** `POST /api/agent/confirm` bypasses the LLM agent entirely and is the only UI path that places an order.
 
+## Eval failures and fixes
+
+Tracked honestly from real end-to-end runs of `python -m evals.run_evals --model gemini-2.5-flash` against [evals/intents_selected.json](./evals/intents_selected.json) (25 intents verbatim from `data/raw/intents.json`, seed `42`, temperature `0.2`):
+
+1. **Run 1 (`6f1beca`, `4 / 25` = `16.0%`, `0` violations):**
+   - **Failure A (9 intents: #1, #2, #3, #5, #6, #7, #8, #9, #12):** `400 INVALID_ARGUMENT: Function call is missing a thought_signature in functionCall parts.`
+     - **Root cause:** `_build_gemini_contents()` in `agent/loop.py` rebuilt `types.Part.from_function_call(...)` from scratch on subsequent tool-call rounds, dropping Gemini 2.5 Flash's `thought_signature`.
+     - **Fix (`8194c88`):** Stored `raw_content = candidate.content` on `LLMTurnResult`, replayed `raw_content` verbatim into `contents`, and packed consecutive `function_response` parts into one `user` turn.
+   - **Failure B (12 intents: #10, #13–#17, #19–#24):** `429 RESOURCE_EXHAUSTED` (free-tier RPM limit triggered by firing 25 intents back-to-back in 53s).
+     - **Fix (`8194c88`):** Added exponential backoff retry on HTTP `429`/`RESOURCE_EXHAUSTED` and `--delay` pacing flag in `evals/run_evals.py`.
+
+2. **Run 2 (`8194c88`, `20 / 25` = `80.0%`, `0` violations, `$0.025279` total cost):**
+   - **Remaining failure (all 5 failures: #2, #5, #8, #15, #22):** Agent asked `"Which city are you in?"` instead of searching the user's saved city and reaching `preview_order` / high-value warning.
+   - **Root cause:** Neither `search_restaurants` nor the agent loop defaults to or exposes `user.city` from the user's profile when `city` is omitted.
+   - **Recommended smallest fix (not yet applied):** Default `search_restaurants(city=None)` in `backend/services/catalog.py` to `user.city` when present.
+
 ## Assumptions
 
 Verified dataset observations (from `data/raw/`):

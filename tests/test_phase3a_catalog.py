@@ -11,8 +11,8 @@ from alembic import command
 from backend.config import Settings, get_settings
 from backend.db import create_db_engine, get_db, get_session_factory
 from backend.main import create_app
-from backend.models import Dish, Restaurant
-from backend.services.catalog import compute_eta_minutes, haversine_km
+from backend.models import Dish, Restaurant, User
+from backend.services.catalog import compute_eta_minutes, haversine_km, search_restaurants
 from data.seed import seed_database
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -112,10 +112,21 @@ def test_search_excludes_closed_restaurants(catalog_env) -> None:
     res = client.get("/api/restaurants?limit=100", headers=headers)
     assert res.status_code == 200
     body = res.json()
-    assert body["total"] == 111
-    returned_ids = {item["id"] for item in body["items"]}
-    assert returned_ids.isdisjoint(closed_ids)
+    assert body["total"] == 18
+    assert all(item["city"] == "Bengaluru" for item in body["items"])
     assert all(item["is_open"] is True for item in body["items"])
+    assert {item["id"] for item in body["items"]}.isdisjoint(closed_ids)
+
+    # Check across all 6 seeded cities explicitly to confirm all 9 closed restaurants are excluded
+    all_returned_ids: set[str] = set()
+    for city_name in ("Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"):
+        city_res = client.get(f"/api/restaurants?city={city_name}&limit=100", headers=headers)
+        assert city_res.status_code == 200
+        city_body = city_res.json()
+        assert all(item["is_open"] is True for item in city_body["items"])
+        all_returned_ids.update(item["id"] for item in city_body["items"])
+    assert len(all_returned_ids) == 111
+    assert all_returned_ids.isdisjoint(closed_ids)
 
     # Even explicitly targeting a closed restaurant's city/cuisine never includes it
     r013_res = client.get(
@@ -126,24 +137,71 @@ def test_search_excludes_closed_restaurants(catalog_env) -> None:
     assert "R013" not in {item["id"] for item in r013_res.json()["items"]}
 
 
+def test_search_defaults_to_user_city_hyderabad(catalog_env) -> None:
+    client, session_factory, _ = catalog_env
+    headers = _signup_and_headers(client, email="hyduser@example.com", city="Hyderabad")
+
+    # REST endpoint with no city argument defaults to the authenticated user's city (Hyderabad)
+    res = client.get("/api/restaurants?limit=100", headers=headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == 19
+    assert len(body["items"]) == 19
+    assert all(item["city"] == "Hyderabad" for item in body["items"])
+
+    # Service layer directly with city omitted also defaults to user.city
+    with session_factory() as session:
+        hyd_user = session.scalar(select(User).where(User.email == "hyduser@example.com"))
+        assert hyd_user is not None
+        svc_res = search_restaurants(session, user=hyd_user, limit=100)
+        assert svc_res.total == 19
+        assert all(item.city == "Hyderabad" for item in svc_res.items)
+
+
+def test_search_explicit_city_overrides_user_city(catalog_env) -> None:
+    client, session_factory, _ = catalog_env
+    headers = _signup_and_headers(client, email="hydoverride@example.com", city="Hyderabad")
+
+    # Explicit city argument overrides the user's default city (Hyderabad -> Mumbai)
+    res = client.get("/api/restaurants?city=Mumbai&limit=100", headers=headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == 18
+    assert len(body["items"]) == 18
+    assert all(item["city"] == "Mumbai" for item in body["items"])
+
+    # Service layer directly
+    with session_factory() as session:
+        hyd_user = session.scalar(select(User).where(User.email == "hydoverride@example.com"))
+        assert hyd_user is not None
+        svc_res = search_restaurants(session, user=hyd_user, city="Mumbai", limit=100)
+        assert svc_res.total == 18
+        assert all(item.city == "Mumbai" for item in svc_res.items)
+
+
 def test_search_filters_alone_and_combined_plus_pagination(catalog_env) -> None:
     client, session_factory, _ = catalog_env
     headers = _signup_and_headers(client, email="filteruser@example.com", city="Bengaluru")
 
-    # Default pagination: limit=20, offset=0
+    # Default pagination: limit=20, offset=0; defaults to user's city (Bengaluru: 18 open)
     default_res = client.get("/api/restaurants", headers=headers)
     assert default_res.status_code == 200
     default_body = default_res.json()
     assert default_body["limit"] == 20
     assert default_body["offset"] == 0
-    assert len(default_body["items"]) == 20
-    assert default_body["total"] == 111
+    assert default_body["total"] == 18
+    assert len(default_body["items"]) == 18
+    assert all(item["city"] == "Bengaluru" for item in default_body["items"])
 
     # Second page has no overlap with first page
-    page2_res = client.get("/api/restaurants?limit=20&offset=20", headers=headers)
+    page1_res = client.get("/api/restaurants?limit=5&offset=0", headers=headers)
+    page2_res = client.get("/api/restaurants?limit=5&offset=5", headers=headers)
+    assert page1_res.status_code == 200
     assert page2_res.status_code == 200
-    ids_p1 = {x["id"] for x in default_body["items"]}
+    ids_p1 = {x["id"] for x in page1_res.json()["items"]}
     ids_p2 = {x["id"] for x in page2_res.json()["items"]}
+    assert len(ids_p1) == 5
+    assert len(ids_p2) == 5
     assert ids_p1.isdisjoint(ids_p2)
 
     # Filter: city alone
@@ -291,3 +349,71 @@ def test_get_menu_unknown_restaurant_returns_404(catalog_env) -> None:
     headers = _signup_and_headers(client, email="menu404@example.com")
     res = client.get("/api/restaurants/R999/menu", headers=headers)
     assert res.status_code == 404
+
+
+def test_search_normalizes_city_aliases_and_typos(catalog_env) -> None:
+    client, session_factory, _ = catalog_env
+    # Signup with common typo "banglore" (exact user-reported case)
+    headers = _signup_and_headers(client, email="banglore@example.com", city="banglore")
+
+    # Profile city normalized to canonical Bengaluru
+    prof = client.get("/api/me/profile", headers=headers)
+    assert prof.status_code == 200
+    assert prof.json()["city"] == "Bengaluru"
+
+    # Default search returns all 18 open Bengaluru restaurants instead of 0
+    res = client.get("/api/restaurants?limit=100", headers=headers)
+    assert res.status_code == 200
+    assert res.json()["total"] == 18
+    assert all(item["city"] == "Bengaluru" for item in res.json()["items"])
+
+    # Explicit alias override: "bombay" -> Mumbai (18 open)
+    bombay_res = client.get("/api/restaurants?city=bombay&limit=100", headers=headers)
+    assert bombay_res.status_code == 200
+    assert bombay_res.json()["total"] == 18
+    assert all(item["city"] == "Mumbai" for item in bombay_res.json()["items"])
+
+    # Even if a legacy DB row still holds raw "banglore", service search normalizes it
+    with session_factory() as session:
+        legacy_user = session.scalar(select(User).where(User.email == "banglore@example.com"))
+        assert legacy_user is not None
+        legacy_user.city = "banglore"
+        session.commit()
+        svc_res = search_restaurants(session, user=legacy_user, limit=100)
+        assert svc_res.total == 18
+        assert all(item.city == "Bengaluru" for item in svc_res.items)
+
+
+def test_search_query_matches_dish_and_restaurant_names(catalog_env) -> None:
+    client, session_factory, _ = catalog_env
+    headers = _signup_and_headers(client, email="queryuser@example.com", city="Bengaluru")
+
+    dosa_res = client.get("/api/restaurants?query=dosa&limit=100", headers=headers)
+    assert dosa_res.status_code == 200
+    dosa_body = dosa_res.json()
+    assert dosa_body["total"] > 0
+    assert all(item["city"] == "Bengaluru" for item in dosa_body["items"])
+    with session_factory() as session:
+        for item in dosa_body["items"]:
+            rest = session.get(Restaurant, item["id"])
+            assert rest is not None
+            assert (
+                "dosa" in rest.name.lower()
+                or "dosa" in rest.cuisine.lower()
+                or any("dosa" in d.name.lower() for d in rest.dishes)
+            )
+
+    # Multi-word dish query combined with veg_only & max_price
+    rice_res = client.get(
+        "/api/restaurants?query=fried+rice&veg_only=true&max_price=400&limit=100",
+        headers=headers,
+    )
+    assert rice_res.status_code == 200
+    assert rice_res.json()["total"] > 0
+    assert all(item["min_dish_price"] <= 400 for item in rice_res.json()["items"])
+
+    # Unmatched item cleanly returns empty list
+    none_res = client.get("/api/restaurants?query=unicornpizza", headers=headers)
+    assert none_res.status_code == 200
+    assert none_res.json()["total"] == 0
+    assert none_res.json()["items"] == []

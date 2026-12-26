@@ -22,6 +22,55 @@ from backend.schemas import (
 )
 from backend.services.guardrails import wrap_untrusted_text
 
+SUPPORTED_CITIES: tuple[str, ...] = (
+    "Bengaluru",
+    "Chennai",
+    "Delhi",
+    "Hyderabad",
+    "Mumbai",
+    "Pune",
+)
+
+CITY_ALIASES: dict[str, str] = {
+    "bengaluru": "Bengaluru",
+    "bangalore": "Bengaluru",
+    "banglore": "Bengaluru",
+    "bengalooru": "Bengaluru",
+    "bengluru": "Bengaluru",
+    "blr": "Bengaluru",
+    "chennai": "Chennai",
+    "madras": "Chennai",
+    "maa": "Chennai",
+    "delhi": "Delhi",
+    "new delhi": "Delhi",
+    "ncr": "Delhi",
+    "del": "Delhi",
+    "hyderabad": "Hyderabad",
+    "hyd": "Hyderabad",
+    "secunderabad": "Hyderabad",
+    "mumbai": "Mumbai",
+    "bombay": "Mumbai",
+    "bom": "Mumbai",
+    "pune": "Pune",
+    "poona": "Pune",
+    "pnq": "Pune",
+}
+
+
+def normalize_city(city: str | None) -> str | None:
+    """Normalize common city spellings/aliases to canonical seeded city names.
+
+    Returns the canonical name when matched, otherwise returns the trimmed input
+    (or None if blank).
+    """
+    if city is None:
+        return None
+    cleaned = " ".join(city.strip().split())
+    if not cleaned:
+        return None
+    return CITY_ALIASES.get(cleaned.lower(), cleaned)
+
+
 # Default city-center coordinates derived from the mean lat/lng of seeded
 # restaurants in each city. Used when a user has no explicit lat/lng coordinates.
 CITY_CENTERS: dict[str, tuple[float, float]] = {
@@ -87,15 +136,17 @@ def resolve_user_coordinates(
     if user_lat is not None and user_lng is not None:
         return user_lat, user_lng
 
-    rest_key = restaurant_city.strip().lower()
+    rest_key = (normalize_city(restaurant_city) or restaurant_city.strip()).lower()
     if user_city:
-        user_key = user_city.strip().lower()
+        user_key = (normalize_city(user_city) or user_city.strip()).lower()
         if user_key == rest_key and user_key in CITY_CENTERS:
             return CITY_CENTERS[user_key]
     if rest_key in CITY_CENTERS:
         return CITY_CENTERS[rest_key]
-    if user_city and user_city.strip().lower() in CITY_CENTERS:
-        return CITY_CENTERS[user_city.strip().lower()]
+    if user_city:
+        user_fallback = (normalize_city(user_city) or user_city.strip()).lower()
+        if user_fallback in CITY_CENTERS:
+            return CITY_CENTERS[user_fallback]
     return CITY_CENTERS["bengaluru"]
 
 
@@ -142,10 +193,18 @@ def _dish_matches_search_filters(
     return True
 
 
+def _dish_matches_query(dish: Dish, restaurant: Restaurant, query_tokens: list[str]) -> bool:
+    if not query_tokens:
+        return True
+    haystack = f"{restaurant.name} {restaurant.cuisine} {dish.name}".lower()
+    return all(token in haystack for token in query_tokens)
+
+
 def search_restaurants(
     session: Session,
     *,
     user: User | None = None,
+    query: str | None = None,
     cuisine: str | None = None,
     veg_only: bool = False,
     jain_only: bool = False,
@@ -169,10 +228,15 @@ def search_restaurants(
     )
     if cuisine and cuisine.strip():
         stmt = stmt.where(func.lower(Restaurant.cuisine) == cuisine.strip().lower())
-    if city and city.strip():
-        stmt = stmt.where(func.lower(Restaurant.city) == city.strip().lower())
+    effective_city = normalize_city(city) or (
+        normalize_city(user.city) if user is not None else None
+    )
+    if effective_city:
+        stmt = stmt.where(func.lower(Restaurant.city) == effective_city.lower())
     if min_rating is not None:
         stmt = stmt.where(Restaurant.rating >= min_rating)
+
+    query_tokens = [tok.lower() for tok in (query or "").split() if tok.strip()]
 
     restaurants = session.scalars(stmt).all()
     user_city = user.city if user is not None else None
@@ -195,6 +259,7 @@ def search_restaurants(
                 jain_only=jain_only,
                 max_price=max_price,
             )
+            and _dish_matches_query(d, rest, query_tokens)
         ]
         if not matching_dishes:
             continue

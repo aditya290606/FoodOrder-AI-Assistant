@@ -19,6 +19,7 @@ router = APIRouter(prefix="/api/restaurants", tags=["catalog"])
 
 @router.get("", response_model=RestaurantSearchResponse)
 def list_restaurants(
+    query: str | None = Query(default=None),
     cuisine: str | None = Query(default=None),
     veg_only: bool = Query(default=False),
     jain_only: bool = Query(default=False),
@@ -37,6 +38,7 @@ def list_restaurants(
     return search_restaurants(
         db,
         user=current_user,
+        query=query,
         cuisine=cuisine,
         veg_only=veg_only,
         jain_only=jain_only,

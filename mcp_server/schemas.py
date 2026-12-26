@@ -33,13 +33,17 @@ class ToolResponse(BaseModel, Generic[T]):
 class SearchRestaurantsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    cuisine: str | None = Field(default=None, description="Cuisine filter (case-insensitive).")
+    query: str | None = Field(
+        default=None,
+        description="Search dish names, restaurant names, or cuisine keywords (e.g. 'dosa', 'paneer biryani').",
+    )
+    cuisine: str | None = Field(default=None, description="Exact cuisine filter (case-insensitive).")
     veg_only: bool = Field(default=False, description="Only restaurants with vegetarian dishes.")
     jain_only: bool = Field(default=False, description="Only restaurants with Jain-friendly dishes.")
     max_price: int | None = Field(default=None, gt=0, description="Maximum dish price in rupees.")
     min_rating: float | None = Field(default=None, ge=0, le=5, description="Minimum restaurant rating (0-5).")
     max_eta_minutes: int | None = Field(default=None, gt=0, description="Maximum delivery ETA in minutes.")
-    city: str | None = Field(default=None, description="City name filter (e.g. Bengaluru, Mumbai).")
+    city: str | None = Field(default=None, description="City name filter (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune). Defaults to user's saved city.")
     user_lat: float | None = Field(default=None, ge=-90, le=90, description="Optional user latitude.")
     user_lng: float | None = Field(default=None, ge=-180, le=180, description="Optional user longitude.")
     limit: int = Field(default=20, ge=1, le=100, description="Maximum results per page (1-100).")

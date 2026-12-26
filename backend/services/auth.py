@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from backend.models import User
 from backend.schemas import ProfileRead, ProfileUpdateRequest, SignupRequest
 from backend.security import hash_password, verify_password
+from backend.services.catalog import normalize_city
 
 
 class DuplicateEmailError(Exception):
@@ -39,7 +40,7 @@ def signup_user(session: Session, data: SignupRequest) -> User:
         address=data.address,
         diet=data.diet,
         allergens=list(data.allergens),
-        city=data.city,
+        city=normalize_city(data.city) or data.city,
         default_budget=data.default_budget,
     )
     session.add(user)
@@ -87,6 +88,8 @@ def update_user_profile(
             value = updates[field]
             if field in ("address", "city") and value is None:
                 value = ""
+            if field == "city" and isinstance(value, str):
+                value = normalize_city(value) or value
             if field == "allergens" and value is None:
                 value = []
             if field == "diet" and value is None:

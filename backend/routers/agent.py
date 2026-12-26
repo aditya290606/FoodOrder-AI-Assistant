@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from agent.loop import LLMStepFn, run_agent_stream
+from agent.loop import AgentSSEEvent, LLMStepFn, run_agent_stream
 from agent.mcp_client import MCPHttpClient
 from backend.config import Settings, get_settings
 from backend.db import get_db
@@ -15,6 +17,7 @@ from backend.schemas import AgentChatRequest, OrderRead, PlaceOrderRequest
 from backend.services.confirmations import ConfirmationError, place_order
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
+logger = logging.getLogger("twiggy.agent.router")
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 _CONFIRM_STATUS_MAP: dict[str, int] = {
@@ -85,17 +88,30 @@ async def chat_with_agent(
     history = [m.model_dump() for m in payload.history]
 
     async def event_generator():
-        async for evt in run_agent_stream(
-            user_message=payload.message,
-            mcp_client=mcp_client,
-            history=history,
-            ui_confirmation_id=payload.confirmation_id,
-            user_confirmed=payload.user_confirmed,
-            settings=settings,
-            llm_step=llm_step,
-            max_tool_calls=settings.max_agent_tool_calls,
-        ):
-            yield evt.to_sse()
+        try:
+            async for evt in run_agent_stream(
+                user_message=payload.message,
+                mcp_client=mcp_client,
+                history=history,
+                ui_confirmation_id=payload.confirmation_id,
+                user_confirmed=payload.user_confirmed,
+                settings=settings,
+                llm_step=llm_step,
+                max_tool_calls=settings.max_agent_tool_calls,
+            ):
+                yield evt.to_sse()
+        except Exception as exc:
+            logger.exception("agent_chat_stream_error: %s", type(exc).__name__)
+            err_evt = AgentSSEEvent(
+                event="text",
+                data={
+                    "token": (
+                        "Sorry, I hit an unexpected error while reaching the assistant service "
+                        f"({type(exc).__name__}). Please try again in a moment."
+                    )
+                },
+            )
+            yield err_evt.to_sse()
 
     return StreamingResponse(
         event_generator(),

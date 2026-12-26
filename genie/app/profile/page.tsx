@@ -3,15 +3,28 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { NavBar } from "@/components/NavBar";
-import { fetchProfile, getStoredToken, updateProfile } from "@/lib/api";
-import type { Diet } from "@/lib/types";
+import {
+  ApiError,
+  clearStoredToken,
+  fetchProfile,
+  getStoredToken,
+  updateProfile,
+} from "@/lib/api";
+import { SUPPORTED_CITIES, normalizeCityName, type Diet } from "@/lib/types";
+
+const DIET_OPTIONS: ReadonlyArray<{ value: Diet; label: string; emoji: string }> = [
+  { value: "veg", label: "Veg", emoji: "🥬" },
+  { value: "jain", label: "Jain", emoji: "🌿" },
+  { value: "eggetarian", label: "Egg", emoji: "🥚" },
+  { value: "nonveg", label: "Non-veg", emoji: "🍗" },
+];
 
 export default function ProfilePage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [diet, setDiet] = useState<Diet>("veg");
   const [allergensText, setAllergensText] = useState("");
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState("Bengaluru");
   const [address, setAddress] = useState("");
   const [budget, setBudget] = useState("");
   const [loading, setLoading] = useState(true);
@@ -30,11 +43,18 @@ export default function ProfilePage() {
         setEmail(profile.email);
         setDiet(profile.diet);
         setAllergensText(profile.allergens.join(", "));
-        setCity(profile.city);
+        setCity(normalizeCityName(profile.city));
         setAddress(profile.address);
         setBudget(profile.default_budget ? String(profile.default_budget) : "");
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load profile."))
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          clearStoredToken();
+          router.replace("/login");
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Failed to load profile.");
+      })
       .finally(() => setLoading(false));
   }, [router]);
 
@@ -56,8 +76,13 @@ export default function ProfilePage() {
         address,
         default_budget: parsedBudget && parsedBudget > 0 ? parsedBudget : null,
       });
-      setSavedMsg("Profile updated.");
+      setSavedMsg("Saved.");
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearStoredToken();
+        router.replace("/login");
+        return;
+      }
       setError(err instanceof Error ? err.message : "Failed to save profile.");
     } finally {
       setSaving(false);
@@ -65,48 +90,76 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <NavBar />
+    <div className="min-h-screen">
+      <NavBar city={city} diet={diet} />
       <main className="mx-auto max-w-lg px-4 py-8">
-        <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h1 className="text-lg font-bold text-slate-900">Your Profile</h1>
-          {email && <p className="mt-0.5 text-sm text-slate-500">{email}</p>}
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-md">
+          <h1 className="text-lg font-extrabold text-slate-900">Preferences</h1>
+          {email && <p className="mt-0.5 text-xs text-slate-500">{email}</p>}
 
           {loading ? (
-            <p className="mt-6 text-sm text-slate-500">Loading profile...</p>
+            <p className="mt-6 text-sm text-slate-500">Loading...</p>
           ) : (
             <form onSubmit={handleSave} className="mt-5 space-y-4">
               {error && (
-                <div role="alert" className="rounded border border-red-200 bg-red-50 p-2.5 text-sm text-red-700">
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                >
                   {error}
                 </div>
               )}
               {savedMsg && (
-                <div className="rounded border border-emerald-200 bg-emerald-50 p-2.5 text-sm text-emerald-800">
-                  {savedMsg}
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                  ✓ {savedMsg}
                 </div>
               )}
 
+              <div>
+                <span className="block text-xs font-semibold text-slate-700">Diet</span>
+                <div className="mt-1.5 grid grid-cols-4 gap-2">
+                  {DIET_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setDiet(opt.value)}
+                      className={`flex flex-col items-center gap-0.5 rounded-xl border py-2.5 text-xs font-semibold transition ${
+                        diet === opt.value
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-400"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="text-lg">{opt.emoji}</span>
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="diet" className="block text-sm font-medium text-slate-700">
-                    Diet
+                  <label htmlFor="city" className="block text-xs font-semibold text-slate-700">
+                    City
                   </label>
                   <select
-                    id="diet"
-                    value={diet}
-                    onChange={(e) => setDiet(e.target.value as Diet)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    id="city"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                   >
-                    <option value="veg">veg</option>
-                    <option value="jain">jain</option>
-                    <option value="eggetarian">eggetarian</option>
-                    <option value="nonveg">nonveg</option>
+                    {SUPPORTED_CITIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                    {city && !(SUPPORTED_CITIES as readonly string[]).includes(city) && (
+                      <option value={city}>{city}</option>
+                    )}
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="budget" className="block text-sm font-medium text-slate-700">
-                    Default budget (₹)
+                  <label htmlFor="budget" className="block text-xs font-semibold text-slate-700">
+                    Budget (₹)
                   </label>
                   <input
                     id="budget"
@@ -114,14 +167,14 @@ export default function ProfilePage() {
                     min={1}
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="allergens" className="block text-sm font-medium text-slate-700">
-                  Allergens (comma-separated)
+                <label htmlFor="allergens" className="block text-xs font-semibold text-slate-700">
+                  Allergens
                 </label>
                 <input
                   id="allergens"
@@ -129,25 +182,12 @@ export default function ProfilePage() {
                   placeholder="peanut, dairy, gluten"
                   value={allergensText}
                   onChange={(e) => setAllergensText(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                 />
               </div>
 
               <div>
-                <label htmlFor="city" className="block text-sm font-medium text-slate-700">
-                  City
-                </label>
-                <input
-                  id="city"
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="address" className="block text-sm font-medium text-slate-700">
+                <label htmlFor="address" className="block text-xs font-semibold text-slate-700">
                   Delivery Address
                 </label>
                 <input
@@ -155,14 +195,14 @@ export default function ProfilePage() {
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save changes"}
               </button>

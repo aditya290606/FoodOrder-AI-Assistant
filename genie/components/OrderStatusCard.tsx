@@ -32,11 +32,11 @@ export function OrderStatusCard({ order }: OrderStatusCardProps) {
   return (
     <div
       data-testid="order-status-card"
-      className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 shadow-sm"
+      className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50/70 p-4 shadow-sm"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">
+          <h3 className="text-sm font-bold text-slate-900">
             Live Order Status
           </h3>
           <p className="text-xs text-slate-600">
@@ -48,10 +48,10 @@ export function OrderStatusCard({ order }: OrderStatusCardProps) {
           </p>
         </div>
         <span
-          className={`rounded px-2 py-0.5 text-xs font-semibold uppercase ${
+          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
             isCancelled
-              ? "bg-red-100 text-red-800"
-              : "bg-emerald-200 text-emerald-900"
+              ? "bg-rose-100 text-rose-800"
+              : "bg-emerald-600 text-white shadow-sm"
           }`}
         >
           {order.status.replaceAll("_", " ")}
@@ -59,16 +59,16 @@ export function OrderStatusCard({ order }: OrderStatusCardProps) {
       </div>
 
       {!isCancelled && (
-        <ol className="mt-3 flex items-center justify-between gap-1 text-[11px]">
+        <ol className="mt-3 flex items-center justify-between gap-1.5 text-[11px]">
           {LIFECYCLE_STEPS.map((step, idx) => {
             const done = currentIdx >= idx;
             return (
               <li
                 key={step.key}
-                className={`flex-1 rounded px-1.5 py-1 text-center font-medium ${
+                className={`flex-1 rounded-full px-1.5 py-1 text-center font-semibold transition ${
                   done
-                    ? "bg-emerald-600 text-white"
-                    : "bg-white text-slate-500 border border-emerald-100"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "border border-emerald-200 bg-white/80 text-slate-400"
                 }`}
               >
                 {step.label}

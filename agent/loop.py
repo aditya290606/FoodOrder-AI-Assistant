@@ -416,6 +416,51 @@ async def run_agent_stream(
                 "timestamp": result.timestamp,
                 "latency_ms": result.latency_ms,
             }
+            if req.name == "search_restaurants" and result.ok and result.payload.get("data"):
+                s = result.payload["data"]
+                tool_result_data["restaurants"] = [
+                    {
+                        "id": r.get("id"),
+                        "name": r.get("name"),
+                        "city": r.get("city"),
+                        "cuisine": r.get("cuisine"),
+                        "rating": r.get("rating"),
+                        "eta_minutes": r.get("eta_minutes"),
+                        "min_dish_price": r.get("min_dish_price"),
+                        "distance_km": r.get("distance_km"),
+                        "price_band": r.get("price_band"),
+                    }
+                    for r in (s.get("items") or [])[:8]
+                ]
+            if req.name == "get_menu" and result.ok and result.payload.get("data"):
+                m = result.payload["data"]
+                rest = m.get("restaurant") or {}
+                tool_result_data["menu"] = {
+                    "restaurant_id": rest.get("id"),
+                    "restaurant_name": rest.get("name"),
+                    "cuisine": rest.get("cuisine"),
+                    "city": rest.get("city"),
+                    "rating": rest.get("rating"),
+                    "eta_minutes": rest.get("eta_minutes"),
+                    "dishes": [
+                        {
+                            "id": d.get("id"),
+                            "restaurant_id": d.get("restaurant_id"),
+                            "name": d.get("name"),
+                            "veg_type": d.get("veg_type"),
+                            "jain_friendly": bool(d.get("jain_friendly", False)),
+                            "spice_level": d.get("spice_level", 0),
+                            "allergens": list(d.get("allergens") or []),
+                            "price": d.get("price"),
+                            "price_paise": d.get("price_paise"),
+                            "prep_minutes": d.get("prep_minutes"),
+                            "rating": d.get("rating"),
+                            "safe_for_user": bool(d.get("safe_for_user", False)),
+                            "unsafe_reasons": list(d.get("unsafe_reasons") or []),
+                        }
+                        for d in (m.get("dishes") or [])[:16]
+                    ],
+                }
             if req.name == "preview_order" and result.ok and result.payload.get("data"):
                 p = result.payload["data"]
                 tool_result_data["preview"] = {

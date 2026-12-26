@@ -1,4 +1,14 @@
-import type { Cart, Diet, OrderRecord, UserProfile } from "./types";
+import type {
+  Cart,
+  Diet,
+  GroupOrderData,
+  MenuCardData,
+  OrderPreferencesResponse,
+  OrderRecord,
+  PreviewOrderData,
+  RestaurantCardData,
+  UserProfile,
+} from "./types";
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -7,6 +17,15 @@ const API_BASE = (
 ).replace(/\/+$/, "");
 
 const TOKEN_STORAGE_KEY = "twiggy_genie_token";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 export function getApiBaseUrl(): string {
   return API_BASE;
@@ -56,7 +75,7 @@ async function apiFetch<T>(
     } catch {
       // keep default message
     }
-    throw new Error(message);
+    throw new ApiError(message, res.status);
   }
   return res.json() as Promise<T>;
 }
@@ -125,6 +144,186 @@ export function fetchCart(token?: string | null): Promise<Cart> {
 
 export function clearCartApi(token?: string | null): Promise<Cart> {
   return apiFetch<Cart>("/api/cart", { method: "DELETE" }, token);
+}
+
+export async function searchRestaurantsApi(
+  params: {
+    query?: string;
+    cuisine?: string;
+    city?: string;
+    veg_only?: boolean;
+    jain_only?: boolean;
+    max_price?: number;
+    limit?: number;
+  },
+  token?: string | null
+): Promise<{ items: RestaurantCardData[]; total: number }> {
+  const qs = new URLSearchParams();
+  if (params.query?.trim()) qs.set("query", params.query.trim());
+  if (params.cuisine?.trim()) qs.set("cuisine", params.cuisine.trim());
+  if (params.city?.trim()) qs.set("city", params.city.trim());
+  if (params.veg_only) qs.set("veg_only", "true");
+  if (params.jain_only) qs.set("jain_only", "true");
+  if (params.max_price && params.max_price > 0) qs.set("max_price", String(params.max_price));
+  qs.set("limit", String(params.limit ?? 12));
+  return apiFetch<{ items: RestaurantCardData[]; total: number }>(
+    `/api/restaurants?${qs.toString()}`,
+    { method: "GET" },
+    token
+  );
+}
+
+export async function fetchMenuApi(
+  restaurantId: string,
+  token?: string | null
+): Promise<MenuCardData> {
+  const res = await apiFetch<{
+    restaurant: RestaurantCardData;
+    dishes: MenuCardData["dishes"];
+  }>(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`, { method: "GET" }, token);
+  return {
+    restaurant_id: res.restaurant.id,
+    restaurant_name: res.restaurant.name,
+    cuisine: res.restaurant.cuisine,
+    city: res.restaurant.city,
+    rating: res.restaurant.rating,
+    eta_minutes: res.restaurant.eta_minutes,
+    dishes: res.dishes,
+  };
+}
+
+export function addToCartApi(
+  dishId: string,
+  quantity = 1,
+  token?: string | null
+): Promise<Cart> {
+  return apiFetch<Cart>(
+    "/api/cart/items",
+    {
+      method: "POST",
+      body: JSON.stringify({ dish_id: dishId, quantity }),
+    },
+    token
+  );
+}
+
+export function updateCartItemApi(
+  itemId: string,
+  quantity: number,
+  token?: string | null
+): Promise<Cart> {
+  return apiFetch<Cart>(
+    `/api/cart/items/${encodeURIComponent(itemId)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ quantity }),
+    },
+    token
+  );
+}
+
+export function removeCartItemApi(
+  itemId: string,
+  token?: string | null
+): Promise<Cart> {
+  return apiFetch<Cart>(
+    `/api/cart/items/${encodeURIComponent(itemId)}`,
+    { method: "DELETE" },
+    token
+  );
+}
+
+export function previewOrderApi(
+  options: { acknowledge_high_value?: boolean } = {},
+  token?: string | null
+): Promise<PreviewOrderData> {
+  return apiFetch<PreviewOrderData>(
+    "/api/orders/preview",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        acknowledge_high_value: Boolean(options.acknowledge_high_value),
+      }),
+    },
+    token
+  );
+}
+
+export function fetchOrderPreferencesApi(
+  token?: string | null
+): Promise<OrderPreferencesResponse> {
+  return apiFetch<OrderPreferencesResponse>(
+    "/api/orders/preferences",
+    { method: "GET" },
+    token
+  );
+}
+
+export function createGroupOrderApi(
+  restaurantId: string,
+  token?: string | null
+): Promise<GroupOrderData> {
+  return apiFetch<GroupOrderData>(
+    "/api/groups",
+    {
+      method: "POST",
+      body: JSON.stringify({ restaurant_id: restaurantId }),
+    },
+    token
+  );
+}
+
+export function fetchGroupOrderApi(
+  code: string,
+  token?: string | null
+): Promise<GroupOrderData> {
+  return apiFetch<GroupOrderData>(
+    `/api/groups/${encodeURIComponent(code)}`,
+    { method: "GET" },
+    token
+  );
+}
+
+export function addGroupItemApi(
+  code: string,
+  payload: {
+    participant_name: string;
+    participant_diet: Diet;
+    participant_allergens: string[];
+    dish_id: string;
+    quantity: number;
+  }
+): Promise<GroupOrderData> {
+  return apiFetch<GroupOrderData>(
+    `/api/groups/${encodeURIComponent(code)}/items`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    null
+  );
+}
+
+export function removeGroupItemApi(
+  code: string,
+  itemId: string
+): Promise<GroupOrderData> {
+  return apiFetch<GroupOrderData>(
+    `/api/groups/${encodeURIComponent(code)}/items/${encodeURIComponent(itemId)}`,
+    { method: "DELETE" },
+    null
+  );
+}
+
+export function mergeGroupIntoCartApi(
+  code: string,
+  token?: string | null
+): Promise<Cart> {
+  return apiFetch<Cart>(
+    `/api/groups/${encodeURIComponent(code)}/merge`,
+    { method: "POST" },
+    token
+  );
 }
 
 /**

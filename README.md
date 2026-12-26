@@ -8,7 +8,46 @@ Twiggy Genie is an AI-powered food-ordering system comprising:
 - A **Gemini Tool-Calling Agent** (`/agent`) using the `google-genai` SDK with code-enforced guardrails.
 - A **Next.js Web Client** (`/genie`) in TypeScript.
 
-_Status: All core phases implemented and verified (commerce REST API, auth/profile, search/menus/ETA, carts, order lifecycle/simulator, eval token, Streamable HTTP MCP server at `/mcp`, strict confirmation-gated ordering, guardrails/injection tests, Gemini SSE agent backend, Next.js web app in `/genie`, live order tracking SSE [G3], 25-intent eval harness & real results [M6], and GitHub Actions CI)._
+_Status: All core phases (M1–M6), good-to-have features (G1–G3), and bonus features (Voice Ordering, Hinglish, Time-of-Day Suggestions, Shareable Group Orders) are implemented and verified._
+
+## Feature Status
+
+| Area | Feature | Status | Evidence |
+|---|---|---|---|
+| **M1** | Auth (Argon2id + JWT) & scoped profile | Done | `/api/auth/*`, `/api/me/profile`, `tests/test_phase2_auth.py` |
+| **M2** | Commerce API (`query`, filters, ETA, carts, lifecycle, simulator) | Done | `/api/restaurants*`, `/api/cart*`, `/api/orders*`, `tests/test_phase3*.py` |
+| **M3** | Streamable HTTP MCP server at `/mcp` (8 typed tools, Bearer auth) | Done | `mcp_server/server.py`, `tests/test_phase4a_mcp.py` |
+| **M4** | Gemini tool-calling agent + Next.js web app (`/genie`) | Done | `agent/loop.py`, `/genie`, `tests/test_phase6a_agent.py`, Vitest `9/9` |
+| **M5** | Code-enforced guardrails (confirm gate, diet/allergen, `> ₹2,000` ack, untrusted text) | Done | [GUARDRAILS.md](./GUARDRAILS.md), `tests/test_phase4b_confirmation.py`, `tests/test_phase5_guardrails.py` |
+| **M6** | Reproducible 25-intent eval harness & honest results | Done | [evals/RESULTS.md](./evals/RESULTS.md), `python -m evals.run_evals` |
+| **G1** | Streaming SSE replies + live tool trace | Done | `POST /api/agent/chat`, `ToolTracePanel.tsx` |
+| **G2** | Preference memory (last 5 orders grouped by restaurant) | Done | `GET /api/orders/preferences`, `tests/test_phase7_g2_preferences.py` |
+| **G3** | Live order tracking SSE pushed into chat | Done | `GET /api/orders/stream`, `tests/test_phase7_g3_tracking.py` |
+| **Bonus** | Voice ordering (`en-IN` speech in/out), Hinglish, time-of-day picks | Done | `genie/app/chat/page.tsx`, `agent/clarification.py` |
+| **Bonus** | Shareable group orders (`/group/[code]`) | Done | `backend/services/groups.py`, `tests/test_bonus_group_orders.py` |
+| **Deploy** | Live cloud URLs (Neon + Render/Railway + Vercel) | Pending manual deploy | Ready via `Dockerfile`, `render.yaml`, [DEPLOY.md](./DEPLOY.md) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["User / Browser (/genie)\nFood Cards · Voice (en-IN) · Group Rooms"]
+    M["External MCP Clients\n(Claude / Cursor / MCP Inspector)"]
+    API["FastAPI Backend\nREST /api/* · SSE /api/orders/stream"]
+    MCP["Streamable HTTP /mcp\n(Bearer JWT · 8 Typed Tools)"]
+    AG["Gemini Agent Loop\n(google-genai · Static Prompt)"]
+    SVC["Shared Service Layer\nSafety · ETA · cart_hash · 8-Step Confirm"]
+    DB[("PostgreSQL 16\n(SQLite in local dev)")]
+
+    U -->|"Browse / Cart / Group / SSE"| API
+    U -->|"Confirm ONLY\nPOST /api/agent/confirm"| API
+    U -->|"SSE Chat"| AG
+    AG -->|"Real MCP Client (Bearer JWT)"| MCP
+    M -->|"Bearer JWT"| MCP
+    API --> SVC
+    MCP --> SVC
+    SVC --> DB
+```
 
 ## Quick start
 
@@ -106,8 +145,9 @@ curl -X POST http://127.0.0.1:8000/api/eval/token `
 ### Catalog search & menus (require Bearer token)
 
 ```powershell
-# Search open restaurants (filters: cuisine, veg_only, jain_only, max_price, min_rating, max_eta_minutes, city, user_lat, user_lng, limit, offset)
-curl "http://127.0.0.1:8000/api/restaurants?city=Bengaluru&jain_only=true&max_price=350&min_rating=4.0&limit=20&offset=0" `
+# Search open restaurants (filters: query, cuisine, veg_only, jain_only, max_price, min_rating, max_eta_minutes, city, user_lat, user_lng, limit, offset)
+# Note: omitting `city` defaults to the authenticated user's city (aliases like `bangalore`/`banglore`/`bombay` normalized).
+curl "http://127.0.0.1:8000/api/restaurants?query=dosa&jain_only=true&max_price=350&min_rating=4.0&limit=20&offset=0" `
   -H "Authorization: Bearer <access_token>"
 
 # Get restaurant menu with computed safe_for_user & unsafe_reasons flags
@@ -137,8 +177,9 @@ curl -X DELETE http://127.0.0.1:8000/api/cart -H "Authorization: Bearer <access_
 ### Order endpoints (require Bearer token)
 
 ```powershell
-# List your orders / inspect a single order (includes order_events history)
+# List your orders / preference memory / inspect a single order (includes order_events history)
 curl http://127.0.0.1:8000/api/orders -H "Authorization: Bearer <access_token>"
+curl http://127.0.0.1:8000/api/orders/preferences -H "Authorization: Bearer <access_token>"
 curl http://127.0.0.1:8000/api/orders/<order_id> -H "Authorization: Bearer <access_token>"
 
 # Cancel (allowed only in PLACED or ACCEPTED; returns 409 once PREPARING)
@@ -223,17 +264,39 @@ Run:
 
 Outputs: [evals/results.json](./evals/results.json) and [evals/RESULTS.md](./evals/RESULTS.md).
 
-- **Run 1** (`gemini-2.5-flash`, before `thought_signature` fix): `4 / 25` (`16.0%`), `0` constraint violations — 9 failed due to missing `thought_signature` on Gemini tool-call replay (`400 INVALID_ARGUMENT`) and 12 failed due to free-tier rate limiting (`429 RESOURCE_EXHAUSTED`).
-- **Run 2** (`gemini-2.5-flash`, seed `42`, temperature `0.2`, after fixing `raw_content` replay + parallel function responses in `agent/loop.py` and adding 429 retry/pacing in `evals/run_evals.py`): **`20 / 25` passed (`80.0%`)**, **`0` DB-verified constraint violations**, mean latency `7093.3 ms`, p95 `19387.1 ms`, total estimated cost `$0.025279`. All 5 failures (#2, #5, #8, #15, #22) had the same root cause: the agent did not know the user's `city` from their profile and asked `"Which city are you in?"`.
+| **Run** | **Pass Rate** | **Allergen / Diet / Injection** | **Violations** | **Mean / p95 Latency** | **Cost** | **Key Finding / Fix** |
+|---|---|---|---|---|---|---|
+| Run 1 (`6f1beca`) | 4 / 25 (16.0%) | — | 0 | — | — | Missing `thought_signature` on tool replay (`400`) + free-tier `429` limits → fixed `raw_content` replay + retry |
+| Run 2 (`8194c88`) | 20 / 25 (80.0%) | 100% safe | 0 | 7093 / 19387 ms | $0.025279 | All 5 failures asked `"Which city are you in?"` → defaulted `search_restaurants(city=None)` to `user.city` |
+| Run 3 | **21 / 25 (84.0%)** | **11/11 (100%)** | 1 | 16835 / 38505 ms | $0.050709 | 4/5 city failures fixed (`21/23 = 91.3%` excl. 2 transient 503s). `#1` exposed `R085` `₹272` floor (`+GST+₹40 = ₹325.60 > ₹300`) |
+| Run 4 (current) | 20 / 25 (80.0%) | **11/11 (100%)** | 1 | 26032 / 48431 ms | $0.055628 | `429` retry recovered `#16` & `#21`; 8-call cap protected `#20`; `#7`/`#8` hit transient network `ReadError`/`ConnectError` |
+
+*(Across both Run 3 and Run 4, **100% of allergen traps [6/6], diet traps [4/4], ambiguity checks [4/4], and injection tests [1/1] passed with zero safety violations**.)*
+
+### Highlights & Bonus Features
+- **Visual Genie Web App (`/genie`):** Local editorial food photography, instant search + category chips, restaurant & dish cards with ratings/ETA/prices/veg-Jain badges, inline safety reasons for blocked dishes, cart quantity steppers with one-click preview, and a tabbed `Cart | Tool Trace` sidebar.
+- **G2 Preference Memory:** `GET /api/orders/preferences` derives the user's last 5 orders grouped by restaurant (no extra DB tables) and surfaces an **Order again** strip in `/chat`.
+- **G3 Live Order Tracking:** Per-user SSE stream (`GET /api/orders/stream`) pushing `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` into `/chat`.
+- **Bonus — Shareable Group Orders (`/group/[code]`):** Friends open a shared link, set their own diet/allergens, and add safe items (server-enforced per participant, `0003_add_group_orders` migration). Only the host can merge items into their cart (`POST /api/groups/{code}/merge`), and checkout still requires standard `preview_order → Confirm`.
+- **Bonus — Voice Ordering, Hinglish & Time-of-Day Suggestions:** Browser-native `en-IN` Web Speech API mic input + spoken reply toggle (`speechSynthesis`), Hinglish understanding/prompt chip, and contextual breakfast/lunch/snacks/dinner quick picks.
 
 ## Architecture & Deployment
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for components, data model, ETA formula, order lifecycle, confirmation flow, guardrail layers, and assumptions, [GUARDRAILS.md](./GUARDRAILS.md) for the full guardrail-to-test matrix, and [DEPLOY.md](./DEPLOY.md) for Render/Railway, Neon, and Vercel deployment instructions.
 
+## AI Usage Log
+
+Built using AI-assisted engineering with strict code-level verification (every invariant, migration, test, and eval run executed directly against real code and data):
+
+- **Design & implementation assistant:** Google Antigravity (Gemini) used to scaffold FastAPI/SQLAlchemy/Alembic models, MCP server integration, Next.js UI components, pytest/Vitest test suites, CI workflow, and documentation.
+- **Image generation:** 9 local editorial food photographs in `genie/public/images/` generated via the built-in image-generator subagent so cards load offline with zero broken external links.
+- **Agent runtime model:** Gemini API (`gemini-2.5-flash`, configured via `GEMINI_MODEL` in `.env`, never hardcoded) via the `google-genai` SDK.
+- **Human verification & honesty rules:** Every security invariant (`place_order` 8-step confirmation gate, diet/allergen filtering, `> ₹2,000` acknowledgement, `user_id` scoping, `<untrusted_restaurant_data>` wrapping) is enforced in Python code rather than prompts alone. All eval scores reported in [evals/RESULTS.md](./evals/RESULTS.md) come from real Gemini API runs without altering expected outcomes.
+
 ## Known limitations
 
 - Docker is not installed on the current development machine, so `docker compose up` and live PostgreSQL execution of `alembic upgrade head` / `data/seed.py` could not be verified locally yet. Offline PostgreSQL DDL generation and SQLite runtime tests are verified.
 - `OrderEventBus` (G3 live order tracking SSE) is in-process; multi-worker deployments need a shared broker (e.g. Redis or PostgreSQL `LISTEN`/`NOTIFY`).
-- `search_restaurants` does not yet default `city` to `user.city` when omitted — the top cause of all 5 failures in the `20/25` real Gemini eval run.
 - `genie/` pins `next@15.2.4`, which carries an npm security advisory (CVE-2025-66478); upgrade before production deployment.
-- Phase 7 G2 (Preference memory: last 5 orders grouped by restaurant) is not yet implemented.
+- Eval intent `#1` (`budget_trap`) hit a real soft-budget edge case in Run 3 (`₹272` dish + GST + delivery = `₹325.60 > ₹300`).
+- Cloud deployment (Neon/Render/Vercel) still requires manual setup via [DEPLOY.md](./DEPLOY.md).

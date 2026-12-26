@@ -23,7 +23,13 @@ from backend.models import (
     Restaurant,
     User,
 )
-from backend.schemas import OrderEventRead, OrderRead
+from backend.schemas import (
+    OrderEventRead,
+    OrderPreferencesResponse,
+    OrderRead,
+    PreferenceDishSummary,
+    RestaurantPreferenceGroup,
+)
 from backend.services.cart import (
     RestaurantClosedError,
     UnsafeDishError,
@@ -419,3 +425,82 @@ def cancel_order(session: Session, user: User, order_id: str) -> OrderRead:
         total_paise=reloaded.total_paise,
     )
     return _serialize_order(reloaded)
+
+
+def get_order_preferences(
+    session: Session,
+    user: User,
+    *,
+    limit: int = 5,
+) -> OrderPreferencesResponse:
+    """Derive preference memory from the user's last `limit` orders grouped by restaurant.
+
+    Stores nothing new; queries strictly scoped by `user.id`.
+    """
+    recent_orders = session.scalars(
+        select(Order)
+        .where(Order.user_id == user.id)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .limit(max(1, min(limit, 20)))
+    ).all()
+
+    if not recent_orders:
+        return OrderPreferencesResponse(total_orders_considered=0, groups=[])
+
+    rest_ids = {o.restaurant_id for o in recent_orders}
+    restaurants = {
+        r.id: r
+        for r in session.scalars(select(Restaurant).where(Restaurant.id.in_(rest_ids))).all()
+    }
+
+    grouped_orders: dict[str, list[Order]] = {}
+    for ord_row in recent_orders:
+        grouped_orders.setdefault(ord_row.restaurant_id, []).append(ord_row)
+
+    groups: list[RestaurantPreferenceGroup] = []
+    for rid, rows in grouped_orders.items():
+        rest = restaurants.get(rid)
+        dish_totals: dict[str, PreferenceDishSummary] = {}
+        for row in rows:
+            for item in row.items_snapshot or []:
+                if not isinstance(item, dict):
+                    continue
+                did = str(item.get("dish_id", ""))
+                if not did:
+                    continue
+                raw_qty = item.get("quantity", 1)
+                qty = int(raw_qty) if isinstance(raw_qty, (int, float, str)) else 1
+                name = str(item.get("name", did))
+                existing = dish_totals.get(did)
+                if existing is None:
+                    dish_totals[did] = PreferenceDishSummary(
+                        dish_id=did,
+                        name=name,
+                        quantity=qty,
+                        times_ordered=1,
+                    )
+                else:
+                    existing.quantity += qty
+                    existing.times_ordered += 1
+
+        latest = rows[0]
+        groups.append(
+            RestaurantPreferenceGroup(
+                restaurant_id=rid,
+                restaurant_name=rest.name if rest else rid,
+                cuisine=rest.cuisine if rest else "",
+                order_count=len(rows),
+                last_ordered_at=latest.created_at,
+                last_total_paise=latest.total_paise,
+                items=sorted(
+                    dish_totals.values(),
+                    key=lambda d: (-d.times_ordered, -d.quantity, d.dish_id),
+                ),
+            )
+        )
+
+    groups.sort(key=lambda g: g.last_ordered_at, reverse=True)
+    return OrderPreferencesResponse(
+        total_orders_considered=len(recent_orders),
+        groups=groups,
+    )

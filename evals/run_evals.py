@@ -332,10 +332,18 @@ async def _run_single_intent(
             break
         except Exception as exc:
             msg = f"{type(exc).__name__}: {str(exc)[:240]}"
-            is_rate_limit = "429" in msg or "RESOURCE_EXHAUSTED" in msg
-            if is_rate_limit and attempt < max_retries:
+            is_transient = (
+                "429" in msg
+                or "RESOURCE_EXHAUSTED" in msg
+                or "503" in msg
+                or "UNAVAILABLE" in msg
+            )
+            if is_transient and attempt < max_retries:
                 backoff_s = 12 * (attempt + 1)
-                print(f"    (429 rate limit; retrying in {backoff_s}s, attempt {attempt + 1}/{max_retries})", flush=True)
+                tag = "429 rate limit" if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) else "503 unavailable"
+                print(f"    ({tag}; clearing cart & retrying in {backoff_s}s, attempt {attempt + 1}/{max_retries})", flush=True)
+                async with httpx.AsyncClient(transport=app.state.mcp_transport, base_url="http://testserver") as client:
+                    await client.delete("/api/cart", headers={"Authorization": f"Bearer {token}"})
                 await asyncio.sleep(backoff_s)
                 continue
             runtime_error = msg

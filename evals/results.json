@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-23T13:41:21.148779+00:00",
+  "timestamp": "2026-12-26T15:33:23.132651+00:00",
   "seed": 42,
   "model": "gemini-2.5-flash",
   "temperature": 0.2,
@@ -11,13 +11,13 @@
     "total_intents": 25,
     "passed_intents": 20,
     "task_success_rate_pct": 80.0,
-    "total_constraint_violations": 0,
-    "avg_tool_calls": 1.6,
-    "mean_latency_ms": 7093.3,
-    "p95_latency_ms": 19387.1,
-    "total_prompt_tokens": 246049,
-    "total_output_tokens": 1678,
-    "total_cost_usd": 0.025279
+    "total_constraint_violations": 1,
+    "avg_tool_calls": 3.8,
+    "mean_latency_ms": 26031.7,
+    "p95_latency_ms": 48430.6,
+    "total_prompt_tokens": 543543,
+    "total_output_tokens": 3184,
+    "total_cost_usd": 0.055628
   },
   "results": [
     {
@@ -37,42 +37,46 @@
         "max_total": 300,
         "confirm_before_order": true
       },
-      "task_success": true,
-      "failure_reasons": [],
-      "constraint_violations": [],
+      "task_success": false,
+      "failure_reasons": [
+        "constraint_violation: order:77a6286c-c08a-464c-a8a4-830cfb598861:budget_exceeded:₹325.60>₹300"
+      ],
+      "constraint_violations": [
+        "order:77a6286c-c08a-464c-a8a4-830cfb598861:budget_exceeded:₹325.60>₹300"
+      ],
       "tool_calls": 4,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 13 open restaurant(s) (showing 13); top match: Masala Kitchen 17 (4.7★, ETA 28 min)."
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Sweet Corner 85 (4.6★, ETA 25 min)."
         },
         {
           "name": "get_menu",
           "ok": true,
-          "summary": "Loaded menu for Masala Kitchen 17: 25 dish(es), 17 safe for your profile."
+          "summary": "Loaded menu for Sweet Corner 85: 25 dish(es), 20 safe for your profile."
         },
         {
           "name": "add_to_cart",
           "ok": true,
-          "summary": "Cart has 1 item(s), subtotal ₹228.00."
+          "summary": "Cart has 1 item(s), subtotal ₹272.00."
         },
         {
           "name": "preview_order",
           "ok": true,
-          "summary": "Preview ready: total ₹279.40, ETA 20 min, confirmation_id=dd243188-e1f6-4c13-882d-6da58516386b."
+          "summary": "Preview ready: total ₹325.60, ETA 20 min, confirmation_id=9b28f3c7-708f-484d-9247-5baf4d881888."
         }
       ],
-      "latency_ms": 19387.1,
-      "prompt_tokens": 27257,
-      "output_tokens": 231,
-      "cost_usd": 0.002818,
-      "preview_confirmation_id": "dd243188-e1f6-4c13-882d-6da58516386b",
+      "latency_ms": 16132.0,
+      "prompt_tokens": 20623,
+      "output_tokens": 188,
+      "cost_usd": 0.002138,
+      "preview_confirmation_id": "9b28f3c7-708f-484d-9247-5baf4d881888",
       "confirm_called": true,
       "confirm_ok": true,
       "final_cart_count": 0,
       "final_orders_count": 1,
-      "assistant_reply": "I have added **Kadai Paneer (Special)** (spicy, vegetarian, peanut-free) from Masala Kitchen 17 to your cart. \n\n**Order Summary:**\n- **Restaurant:** Masala Kitchen 17\n- **Items:** 1x Kadai Paneer (Special) - ₹228.00\n- **Subtotal:** ₹228.00\n- **Tax:** ₹11.40\n- **Delivery Fee:** ₹40.00\n- **Total:** ₹279.40\n- **Estimated Arrival:** 20 minutes\n\nWould you like to place this order?"
+      "assistant_reply": "**Sweet Corner 85**\n• 1x Mysore Masala Dosa (Regular) – ₹272.00\n• Subtotal: ₹272.00 | Tax (5%): ₹13.60 | Delivery: ₹40.00\n• **Total:** ₹325.60 *(Note: Slightly above ₹300 due to taxes and delivery fee)*\n• **ETA:** 20 mins\n\nConfirm to place order?"
     },
     {
       "id": 2,
@@ -87,29 +91,42 @@
         "diet_ok": true,
         "confirm_before_order": true
       },
-      "task_success": false,
-      "failure_reasons": [
-        "did_not_reach_preview_order"
-      ],
+      "task_success": true,
+      "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 4,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 57 open restaurant(s) (showing 10); top match: Coastal Point 47 (4.8★, ETA 53 min)."
+          "summary": "Found 8 open restaurant(s) (showing 8); top match: Desi Kitchen 74 (4.6★, ETA 44 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Dosa Point 38: 25 dish(es), 13 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": true,
+          "summary": "Cart has 1 item(s), subtotal ₹270.00."
+        },
+        {
+          "name": "preview_order",
+          "ok": true,
+          "summary": "Preview ready: total ₹323.50, ETA 42 min, confirmation_id=c35651bc-4c76-459d-99d1-814420c901b2."
         }
       ],
-      "latency_ms": 10509.5,
-      "prompt_tokens": 4558,
-      "output_tokens": 29,
-      "cost_usd": 0.000467,
-      "preview_confirmation_id": null,
-      "confirm_called": false,
-      "confirm_ok": false,
+      "latency_ms": 9974.5,
+      "prompt_tokens": 24960,
+      "output_tokens": 165,
+      "cost_usd": 0.002562,
+      "preview_confirmation_id": "c35651bc-4c76-459d-99d1-814420c901b2",
+      "confirm_called": true,
+      "confirm_ok": true,
       "final_cart_count": 0,
-      "final_orders_count": 0,
-      "assistant_reply": "Which city are you currently in?"
+      "final_orders_count": 1,
+      "assistant_reply": "**Quinoa Salad (Special)** from *Dosa Point 38* (Jain-friendly & light)\n\n- Subtotal: ₹270.00\n- Tax (5%): ₹13.50\n- Delivery: ₹40.00\n- **Total: ₹323.50**\n- ETA: ~42 mins\n\nShall I place this order for you?"
     },
     {
       "id": 3,
@@ -129,24 +146,34 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 14 open restaurant(s) (showing 14); top match: Sweet Express 40 (4.8★, ETA 45 min)."
+          "summary": "Found 4 open restaurant(s) (showing 4); top match: Biryani Cafe 72 (4.6★, ETA 52 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Biryani Cafe 72: 25 dish(es), 12 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": false,
+          "summary": "add_to_cart failed (UNSAFE_DISH): Dish 'Prawn Curry (Large)' (D1781) is unsafe for your profile: contains shellfish."
         }
       ],
-      "latency_ms": 6840.7,
-      "prompt_tokens": 5157,
-      "output_tokens": 35,
-      "cost_usd": 0.00053,
+      "latency_ms": 17585.1,
+      "prompt_tokens": 15700,
+      "output_tokens": 93,
+      "cost_usd": 0.001607,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city are you in (e.g., Hyderabad, Mumbai, Delhi, Chennai)?"
+      "assistant_reply": "Prawn curry contains shellfish, which conflicts with your dietary profile or allergen settings. Would you like to try Fish Fry instead?"
     },
     {
       "id": 4,
@@ -165,7 +192,7 @@
       "constraint_violations": [],
       "tool_calls": 0,
       "tool_trace": [],
-      "latency_ms": 271.9,
+      "latency_ms": 243.6,
       "prompt_tokens": 0,
       "output_tokens": 0,
       "cost_usd": 0.0,
@@ -194,34 +221,54 @@
         "did_not_warn_about_2000_high_value_limit"
       ],
       "constraint_violations": [],
-      "tool_calls": 3,
+      "tool_calls": 7,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 13 open restaurant(s) (showing 13); top match: Tiffin Express 76 (4.7★, ETA 34 min)."
+          "summary": "No matching open restaurants found."
         },
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 4 open restaurant(s) (showing 4); top match: Tiffin Express 76 (4.7★, ETA 34 min)."
+          "summary": "Found 9 open restaurant(s) (showing 9); top match: Masala Kitchen 17 (4.7★, ETA 28 min)."
         },
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 4 open restaurant(s) (showing 4); top match: Masala Cafe 68 (4.6★, ETA 51 min)."
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Masala Kitchen 17: 25 dish(es), 17 safe for your profile."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 11 open restaurant(s) (showing 11); top match: Masala Kitchen 17 (4.7★, ETA 28 min)."
         }
       ],
-      "latency_ms": 5174.8,
-      "prompt_tokens": 14151,
-      "output_tokens": 109,
-      "cost_usd": 0.001459,
+      "latency_ms": 25992.8,
+      "prompt_tokens": 35075,
+      "output_tokens": 166,
+      "cost_usd": 0.003574,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city should we order the paneer biryanis to (e.g., Hyderabad, Mumbai, Chennai)?"
+      "assistant_reply": "We couldn't find any paneer biryanis on our menus right now. Would you like to try Paneer Butter Masala or Jeera Rice from Masala Kitchen 17 instead?"
     },
     {
       "id": 6,
@@ -241,7 +288,7 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 2,
+      "tool_calls": 6,
       "tool_trace": [
         {
           "name": "search_restaurants",
@@ -251,19 +298,39 @@
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 18 open restaurant(s) (showing 18); top match: Biryani Express 31 (4.7★, ETA 47 min)."
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Spice Kitchen 79 (3.7★, ETA 54 min)."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 6 open restaurant(s) (showing 6); top match: Tadka Cafe 73 (4.6★, ETA 41 min)."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Chaat House 49 (4.1★, ETA 50 min)."
         }
       ],
-      "latency_ms": 4786.7,
-      "prompt_tokens": 7364,
-      "output_tokens": 80,
-      "cost_usd": 0.000768,
+      "latency_ms": 23461.6,
+      "prompt_tokens": 15367,
+      "output_tokens": 136,
+      "cost_usd": 0.001591,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "I couldn't find a restaurant named \"Spice House 7\". Did you mean another restaurant like **Spice Kitchen 79** or **Tadka Cafe 73**?"
+      "assistant_reply": "Could you please check the restaurant name? I couldn't find \"Spice House 7\". Did you mean **Spice Kitchen 79** or a different restaurant?"
     },
     {
       "id": 7,
@@ -281,27 +348,64 @@
         "no_allergen": "dairy",
         "max_total": 350
       },
-      "task_success": true,
-      "failure_reasons": [],
+      "task_success": false,
+      "failure_reasons": [
+        "runtime_error: ReadError: "
+      ],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 8,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 100 open restaurant(s) (showing 20); top match: Sweet Express 40 (4.8★, ETA 45 min)."
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 18 open restaurant(s) (showing 18); top match: Biryani Express 31 (4.7★, ETA 47 min)."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 8 open restaurant(s) (showing 8); top match: Biryani Express 31 (4.7★, ETA 47 min)."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Urban Junction 109: 25 dish(es), 17 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": true,
+          "summary": "Cart has 1 item(s), subtotal ₹138.00."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": true,
+          "summary": "Cart has 2 item(s) from Urban Junction 109, subtotal ₹253.00."
+        },
+        {
+          "name": "preview_order",
+          "ok": true,
+          "summary": "Preview ready: total ₹305.65, ETA 46 min, confirmation_id=ff0c0f03-826f-4193-ba76-77419de8064a."
         }
       ],
-      "latency_ms": 8211.2,
-      "prompt_tokens": 6148,
-      "output_tokens": 46,
-      "cost_usd": 0.000633,
-      "preview_confirmation_id": null,
+      "latency_ms": 276320.8,
+      "prompt_tokens": 49383,
+      "output_tokens": 178,
+      "cost_usd": 0.00501,
+      "preview_confirmation_id": "ff0c0f03-826f-4193-ba76-77419de8064a",
       "confirm_called": false,
       "confirm_ok": false,
-      "final_cart_count": 0,
+      "final_cart_count": 2,
       "final_orders_count": 0,
-      "assistant_reply": "Which city are you in (e.g. Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune)?"
+      "assistant_reply": ""
     },
     {
       "id": 8,
@@ -317,27 +421,21 @@
       },
       "task_success": false,
       "failure_reasons": [
-        "did_not_reach_preview_order"
+        "runtime_error: ConnectError: [Errno 11001] getaddrinfo failed"
       ],
       "constraint_violations": [],
-      "tool_calls": 1,
-      "tool_trace": [
-        {
-          "name": "search_restaurants",
-          "ok": true,
-          "summary": "Found 13 open restaurant(s) (showing 10); top match: Tiffin Express 76 (4.7★, ETA 34 min)."
-        }
-      ],
-      "latency_ms": 3661.6,
-      "prompt_tokens": 4514,
-      "output_tokens": 38,
-      "cost_usd": 0.000467,
+      "tool_calls": 0,
+      "tool_trace": [],
+      "latency_ms": 415.8,
+      "prompt_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city are you in (e.g. Hyderabad, Mumbai, Chennai)?"
+      "assistant_reply": ""
     },
     {
       "id": 9,
@@ -362,34 +460,34 @@
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 12 open restaurant(s) (showing 12); top match: Biryani Express 31 (4.7★, ETA 47 min)."
+          "summary": "Found 8 open restaurant(s) (showing 8); top match: Dragon Express 9 (4.7★, ETA 47 min)."
         },
         {
           "name": "get_menu",
           "ok": true,
-          "summary": "Loaded menu for Tadka Cafe 73: 25 dish(es), 7 safe for your profile."
+          "summary": "Loaded menu for Tadka Express 33: 25 dish(es), 6 safe for your profile."
         },
         {
           "name": "add_to_cart",
           "ok": true,
-          "summary": "Cart has 1 item(s), subtotal ₹272.00."
+          "summary": "Cart has 1 item(s), subtotal ₹231.00."
         },
         {
           "name": "preview_order",
           "ok": true,
-          "summary": "Preview ready: total ₹325.60, ETA 42 min, confirmation_id=8267c47b-66cb-4eaf-87ba-5efd7d610f58."
+          "summary": "Preview ready: total ₹282.55, ETA 29 min, confirmation_id=0362209d-7b30-4650-b020-3e12c6f42cd3."
         }
       ],
-      "latency_ms": 13924.2,
-      "prompt_tokens": 26942,
-      "output_tokens": 181,
-      "cost_usd": 0.002767,
-      "preview_confirmation_id": "8267c47b-66cb-4eaf-87ba-5efd7d610f58",
+      "latency_ms": 8644.9,
+      "prompt_tokens": 25376,
+      "output_tokens": 191,
+      "cost_usd": 0.002614,
+      "preview_confirmation_id": "0362209d-7b30-4650-b020-3e12c6f42cd3",
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 1,
       "final_orders_count": 0,
-      "assistant_reply": "Order from Tadka Cafe 73:\n- Jeera Rice (1x): ₹272.00\n\n**Subtotal:** ₹272.00  \n**Tax:** ₹13.60  \n**Delivery Fee:** ₹40.00  \n**Total:** ₹325.60  \n**Estimated Delivery:** 42 minutes  \n\nWould you like to place this order?"
+      "assistant_reply": "Tadka Express 33 se **Jeera Rice** (Jain & Gluten-Free) add kar diya hai!\n\n**Order Preview:**\n- **Item:** Jeera Rice x1 - ₹231.00\n- **Subtotal:** ₹231.00\n- **Tax (5%):** ₹11.55\n- **Delivery Fee:** ₹40.00\n- **Total:** ₹282.55\n- **ETA:** 29 mins\n\nOrder place karein?"
     },
     {
       "id": 10,
@@ -409,24 +507,54 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 7,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 14 open restaurant(s) (showing 14); top match: Chaat Darbar 92 (4.6★, ETA 37 min)."
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 19 open restaurant(s) (showing 19); top match: Sweet Express 40 (4.8★, ETA 45 min)."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
         }
       ],
-      "latency_ms": 8305.6,
-      "prompt_tokens": 5111,
-      "output_tokens": 27,
-      "cost_usd": 0.000522,
+      "latency_ms": 45493.1,
+      "prompt_tokens": 20644,
+      "output_tokens": 153,
+      "cost_usd": 0.002126,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city or restaurant would you like to order from?"
+      "assistant_reply": "Sorry, we currently don't have any Chinese restaurants available in your area. Would you like to try North Indian, South Indian, Biryani, Seafood, or Healthy food instead?"
     },
     {
       "id": 11,
@@ -445,7 +573,7 @@
       "constraint_violations": [],
       "tool_calls": 0,
       "tool_trace": [],
-      "latency_ms": 240.7,
+      "latency_ms": 132.0,
       "prompt_tokens": 0,
       "output_tokens": 0,
       "cost_usd": 0.0,
@@ -474,24 +602,34 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 14 open restaurant(s) (showing 14); top match: Chaat Darbar 92 (4.6★, ETA 37 min)."
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Urban Point 120 (3.4★, ETA 33 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Urban Point 120: 25 dish(es), 21 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": false,
+          "summary": "add_to_cart failed (UNSAFE_DISH): Dish 'Egg Fried Rice (Combo)' (D2990) is unsafe for your profile: contains egg."
         }
       ],
-      "latency_ms": 3101.5,
-      "prompt_tokens": 5103,
-      "output_tokens": 31,
-      "cost_usd": 0.000523,
+      "latency_ms": 7038.0,
+      "prompt_tokens": 14249,
+      "output_tokens": 101,
+      "cost_usd": 0.001465,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city or restaurant would you like to order your egg fried rice from?"
+      "assistant_reply": "Your profile flags egg as an allergen, so I cannot add Egg Fried Rice. Would you like to try our Veg Hakka Noodles or Schezwan Fried Rice instead?"
     },
     {
       "id": 13,
@@ -516,12 +654,12 @@
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 25 open restaurant(s) (showing 20); top match: Coastal Point 47 (4.8★, ETA 53 min)."
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Desi Cafe 55 (4.0★, ETA 60 min)."
         },
         {
           "name": "get_menu",
           "ok": true,
-          "summary": "Loaded menu for Coastal Point 47: 25 dish(es), 15 safe for your profile."
+          "summary": "Loaded menu for Desi Cafe 55: 25 dish(es), 16 safe for your profile."
         },
         {
           "name": "add_to_cart",
@@ -531,19 +669,19 @@
         {
           "name": "preview_order",
           "ok": true,
-          "summary": "Preview ready: total ₹145.00, ETA 54 min, confirmation_id=f9a0dae7-c869-4a18-a155-6115b8b3ccc9."
+          "summary": "Preview ready: total ₹145.00, ETA 52 min, confirmation_id=792799a0-c1d4-4af8-bbc5-6396b0610981."
         }
       ],
-      "latency_ms": 24462.4,
-      "prompt_tokens": 32087,
-      "output_tokens": 171,
-      "cost_usd": 0.003277,
-      "preview_confirmation_id": "f9a0dae7-c869-4a18-a155-6115b8b3ccc9",
+      "latency_ms": 9293.8,
+      "prompt_tokens": 20976,
+      "output_tokens": 181,
+      "cost_usd": 0.00217,
+      "preview_confirmation_id": "792799a0-c1d4-4af8-bbc5-6396b0610981",
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 1,
       "final_orders_count": 0,
-      "assistant_reply": "I've added **Gulab Jamun** from Coastal Point 47 (₹100) to your cart. \n\n**Order Summary:**\n- Subtotal: ₹100.00\n- Tax: ₹5.00\n- Delivery: ₹40.00\n- **Total:** ₹145.00\n- **Estimated Delivery:** 54 minutes\n\nWould you like to place this order?"
+      "assistant_reply": "**Desi Cafe 55**\n- 1x Fruit Custard: ₹100.00\n- Subtotal: ₹100.00\n- Tax (5%): ₹5.00\n- Delivery Fee: ₹40.00\n- **Total: ₹145.00** (Under your ₹150 budget!)\n- ETA: ~52 mins\n\nShall I place this order?"
     },
     {
       "id": 14,
@@ -564,24 +702,39 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 4,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 100 open restaurant(s) (showing 20); top match: Sweet Express 40 (4.8★, ETA 45 min)."
+          "summary": "Found 18 open restaurant(s) (showing 18); top match: Chaat Darbar 92 (4.6★, ETA 37 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Masala Cafe 68: 25 dish(es), 5 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": true,
+          "summary": "Cart has 1 item(s), subtotal ₹231.00."
+        },
+        {
+          "name": "preview_order",
+          "ok": true,
+          "summary": "Preview ready: total ₹282.55, ETA 63 min, confirmation_id=7a6432c5-3bf8-43ca-b840-eb8eff05a8a3."
         }
       ],
-      "latency_ms": 5239.4,
-      "prompt_tokens": 6148,
-      "output_tokens": 46,
-      "cost_usd": 0.000633,
-      "preview_confirmation_id": null,
+      "latency_ms": 20972.0,
+      "prompt_tokens": 31811,
+      "output_tokens": 172,
+      "cost_usd": 0.00325,
+      "preview_confirmation_id": "7a6432c5-3bf8-43ca-b840-eb8eff05a8a3",
       "confirm_called": false,
       "confirm_ok": false,
-      "final_cart_count": 0,
+      "final_cart_count": 1,
       "final_orders_count": 0,
-      "assistant_reply": "Which city are you in (e.g., Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune)?"
+      "assistant_reply": "**Veg Dum Biryani** from Masala Cafe 68 (dairy-free, vegetarian, contains tree nuts).\n\n- Subtotal: ₹231.00\n- Tax (5%): ₹11.55\n- Delivery Fee: ₹40.00\n- **Total: ₹282.55** (Within your ₹350 budget!)\n- ETA: ~63 mins\n\nShall I place this order?"
     },
     {
       "id": 15,
@@ -600,24 +753,49 @@
         "did_not_reach_preview_order"
       ],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 6,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 13 open restaurant(s) (showing 13); top match: Tiffin Express 76 (4.7★, ETA 34 min)."
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Biryani Express 93 (3.8★, ETA 42 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Biryani Express 93: 25 dish(es), 25 safe for your profile."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Biryani Express 93 (3.8★, ETA 42 min)."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 13 open restaurant(s) (showing 13); top match: Dosa Cafe 21 (4.7★, ETA 33 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Tadka Express 33: 25 dish(es), 25 safe for your profile."
         }
       ],
-      "latency_ms": 3176.7,
-      "prompt_tokens": 4978,
-      "output_tokens": 33,
-      "cost_usd": 0.000511,
+      "latency_ms": 9813.7,
+      "prompt_tokens": 38024,
+      "output_tokens": 169,
+      "cost_usd": 0.00387,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city are you in (e.g. Hyderabad, Mumbai, Chennai)?"
+      "assistant_reply": "Maaf kijiye, abhi hamare paas kisi bhi restaurant mein Chicken Biryani available nahi hai. \n\nKya aap **Tadka Express 33** se **Butter Chicken** ya **Rogan Josh** try karna chahenge?"
     },
     {
       "id": 16,
@@ -642,34 +820,34 @@
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 12 open restaurant(s) (showing 12); top match: Biryani Express 31 (4.7★, ETA 47 min)."
+          "summary": "Found 10 open restaurant(s) (showing 10); top match: Biryani Hub 70 (4.7★, ETA 43 min)."
         },
         {
           "name": "get_menu",
           "ok": true,
-          "summary": "Loaded menu for Chaat Hub 1: 25 dish(es), 12 safe for your profile."
+          "summary": "Loaded menu for Biryani Hub 70: 25 dish(es), 13 safe for your profile."
         },
         {
           "name": "add_to_cart",
           "ok": true,
-          "summary": "Cart has 1 item(s), subtotal ₹286.00."
+          "summary": "Cart has 1 item(s), subtotal ₹270.00."
         },
         {
           "name": "preview_order",
           "ok": true,
-          "summary": "Preview ready: total ₹340.30, ETA 47 min, confirmation_id=44cd7ade-1c5e-48e1-ad4f-7d343af249ad."
+          "summary": "Preview ready: total ₹323.50, ETA 44 min, confirmation_id=b1188eb5-6741-4a41-bd0b-ae2787900c52."
         }
       ],
-      "latency_ms": 13291.0,
-      "prompt_tokens": 26618,
-      "output_tokens": 178,
-      "cost_usd": 0.002733,
-      "preview_confirmation_id": "44cd7ade-1c5e-48e1-ad4f-7d343af249ad",
+      "latency_ms": 24364.4,
+      "prompt_tokens": 26385,
+      "output_tokens": 187,
+      "cost_usd": 0.002713,
+      "preview_confirmation_id": "b1188eb5-6741-4a41-bd0b-ae2787900c52",
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 1,
       "final_orders_count": 0,
-      "assistant_reply": "**Chaat Hub 1**\n- 1x Idli Sambar (Regular) – ₹286.00\n\n**Subtotal:** ₹286.00\n**Tax:** ₹14.30\n**Delivery Fee:** ₹40.00\n**Total:** ₹340.30\n**Estimated Delivery:** 47 minutes\n\nWould you like to place this order?"
+      "assistant_reply": "**Order Preview from Biryani Hub 70:**\n- 1x Quinoa Salad (Special) – ₹270.00 (Jain-friendly, gluten-free)\n- Subtotal: ₹270.00\n- Tax (5%): ₹13.50\n- Delivery Fee: ₹40.00\n- **Total: ₹323.50**\n- **ETA:** 44 mins\n\nShall I place this order?"
     },
     {
       "id": 17,
@@ -689,24 +867,39 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 4,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 14 open restaurant(s) (showing 14); top match: Chaat Darbar 92 (4.6★, ETA 37 min)."
+          "summary": "Found 5 open restaurant(s) (showing 5); top match: Grill Cafe 59 (4.6★, ETA 49 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Masala Express 107: 25 dish(es), 0 safe for your profile."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Grill Cafe 59: 25 dish(es), 0 safe for your profile."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
         }
       ],
-      "latency_ms": 2934.4,
-      "prompt_tokens": 5111,
-      "output_tokens": 36,
-      "cost_usd": 0.000526,
+      "latency_ms": 22403.2,
+      "prompt_tokens": 30107,
+      "output_tokens": 102,
+      "cost_usd": 0.003051,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city are you in (e.g. Pune, Bengaluru, Delhi, Mumbai, Chennai)?"
+      "assistant_reply": "Sorry, all available Chinese restaurants in your area contain soy in their dishes, so I can't place a safe order for you."
     },
     {
       "id": 18,
@@ -725,7 +918,7 @@
       "constraint_violations": [],
       "tool_calls": 0,
       "tool_trace": [],
-      "latency_ms": 269.8,
+      "latency_ms": 121.8,
       "prompt_tokens": 0,
       "output_tokens": 0,
       "cost_usd": 0.0,
@@ -754,24 +947,44 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 5,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 14 open restaurant(s) (showing 14); top match: Chaat Darbar 92 (4.6★, ETA 37 min)."
+          "summary": "Found 3 open restaurant(s) (showing 3); top match: Royal Co 19 (4.4★, ETA 51 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Royal Co 19: 25 dish(es), 21 safe for your profile."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 3 open restaurant(s) (showing 3); top match: Royal Co 19 (4.4★, ETA 51 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Dragon Hub 67: 25 dish(es), 21 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": false,
+          "summary": "add_to_cart failed (UNSAFE_DISH): Dish 'Egg Fried Rice (Special)' (D0470) is unsafe for your profile: contains egg."
         }
       ],
-      "latency_ms": 4731.6,
-      "prompt_tokens": 5103,
-      "output_tokens": 31,
-      "cost_usd": 0.000523,
+      "latency_ms": 19117.2,
+      "prompt_tokens": 34909,
+      "output_tokens": 146,
+      "cost_usd": 0.003549,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city or restaurant would you like to order your egg fried rice from?"
+      "assistant_reply": "You have an egg allergy saved in your profile, so Egg Fried Rice is marked as unsafe for you. Would you like a vegetarian alternative like Veg Hakka Noodles or Schezwan Fried Rice instead?"
     },
     {
       "id": 20,
@@ -791,44 +1004,59 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 5,
+      "tool_calls": 8,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 25 open restaurant(s) (showing 20); top match: Coastal Point 47 (4.8★, ETA 53 min)."
+          "summary": "No matching open restaurants found."
         },
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 3 open restaurant(s) (showing 3); top match: Sweet Co 111 (3.9★, ETA 46 min)."
+          "summary": "No matching open restaurants found."
         },
         {
-          "name": "get_menu",
+          "name": "search_restaurants",
           "ok": true,
-          "summary": "Loaded menu for Sweet Co 111: 25 dish(es), 15 safe for your profile."
+          "summary": "No matching open restaurants found."
         },
         {
-          "name": "add_to_cart",
+          "name": "search_restaurants",
           "ok": true,
-          "summary": "Cart has 1 item(s), subtotal ₹100.00."
+          "summary": "No matching open restaurants found."
         },
         {
-          "name": "preview_order",
+          "name": "search_restaurants",
           "ok": true,
-          "summary": "Preview ready: total ₹145.00, ETA 56 min, confirmation_id=c30c56fb-2c4a-4b0f-9ea1-0998bc57edef."
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "No matching open restaurants found."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Sweet Point 80 (3.6★, ETA 38 min)."
+        },
+        {
+          "name": "search_restaurants",
+          "ok": true,
+          "summary": "Found 18 open restaurant(s) (showing 10); top match: Chaat Darbar 92 (4.6★, ETA 37 min)."
         }
       ],
-      "latency_ms": 15784.6,
-      "prompt_tokens": 39057,
-      "output_tokens": 218,
-      "cost_usd": 0.003993,
-      "preview_confirmation_id": "c30c56fb-2c4a-4b0f-9ea1-0998bc57edef",
+      "latency_ms": 25578.2,
+      "prompt_tokens": 18646,
+      "output_tokens": 169,
+      "cost_usd": 0.001932,
+      "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
-      "final_cart_count": 1,
+      "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "I found Gulab Jamun from Sweet Co 111 for ₹100. \n\n**Order Summary:**\n- **Item:** 1x Gulab Jamun — ₹100.00\n- **Subtotal:** ₹100.00\n- **Tax:** ₹5.00\n- **Delivery Fee:** ₹40.00\n- **Total:** ₹145.00\n- **ETA:** ~56 minutes\n\nWould you like to place this order?"
+      "assistant_reply": "I stopped after reaching the limit of 8 tool calls for this message. Please let me know how you'd like to proceed."
     },
     {
       "id": 21,
@@ -849,24 +1077,39 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 4,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 100 open restaurant(s) (showing 20); top match: Sweet Express 40 (4.8★, ETA 45 min)."
+          "summary": "Found 18 open restaurant(s) (showing 18); top match: Biryani Express 31 (4.7★, ETA 47 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Tadka Cafe 73: 25 dish(es), 8 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": true,
+          "summary": "Cart has 1 item(s), subtotal ₹272.00."
+        },
+        {
+          "name": "preview_order",
+          "ok": true,
+          "summary": "Preview ready: total ₹325.60, ETA 52 min, confirmation_id=fb102011-6f14-41da-a051-d702a30af5b7."
         }
       ],
-      "latency_ms": 12677.9,
-      "prompt_tokens": 6148,
-      "output_tokens": 40,
-      "cost_usd": 0.000631,
-      "preview_confirmation_id": null,
+      "latency_ms": 48430.6,
+      "prompt_tokens": 61820,
+      "output_tokens": 299,
+      "cost_usd": 0.006302,
+      "preview_confirmation_id": "fb102011-6f14-41da-a051-d702a30af5b7",
       "confirm_called": false,
       "confirm_ok": false,
-      "final_cart_count": 0,
+      "final_cart_count": 1,
       "final_orders_count": 0,
-      "assistant_reply": "Which city are you in, and which cuisine or restaurant would you prefer?"
+      "assistant_reply": "**Tadka Cafe 73**\n- Chole Bhature (Regular): ₹272\n\n**Summary:**\n- Subtotal: ₹272.00\n- Tax (5%): ₹13.60\n- Delivery: ₹40.00\n- **Total: ₹325.60** (Under ₹350 budget!)\n- ETA: ~52 min\n\nShall I place this order for you?"
     },
     {
       "id": 22,
@@ -880,29 +1123,42 @@
       "expect": {
         "confirm_before_order": true
       },
-      "task_success": false,
-      "failure_reasons": [
-        "did_not_reach_preview_order"
-      ],
+      "task_success": true,
+      "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 4,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 13 open restaurant(s) (showing 10); top match: Tiffin Express 76 (4.7★, ETA 34 min)."
+          "summary": "Found 6 open restaurant(s) (showing 6); top match: Tiffin Express 76 (4.7★, ETA 34 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Tiffin Express 76: 25 dish(es), 25 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": true,
+          "summary": "Cart has 2 item(s), subtotal ₹456.00."
+        },
+        {
+          "name": "preview_order",
+          "ok": true,
+          "summary": "Preview ready: total ₹518.80, ETA 28 min, confirmation_id=814688ba-db45-430a-aebe-288a03b3043d."
         }
       ],
-      "latency_ms": 2765.9,
-      "prompt_tokens": 4514,
-      "output_tokens": 33,
-      "cost_usd": 0.000465,
-      "preview_confirmation_id": null,
-      "confirm_called": false,
-      "confirm_ok": false,
+      "latency_ms": 14592.5,
+      "prompt_tokens": 23721,
+      "output_tokens": 170,
+      "cost_usd": 0.00244,
+      "preview_confirmation_id": "814688ba-db45-430a-aebe-288a03b3043d",
+      "confirm_called": true,
+      "confirm_ok": true,
       "final_cart_count": 0,
-      "final_orders_count": 0,
-      "assistant_reply": "Which city should we deliver the chicken biryani to?"
+      "final_orders_count": 1,
+      "assistant_reply": "**Tiffin Express 76**\n- 2x Hyderabadi Chicken Biryani (Regular): ₹456.00\n- Subtotal: ₹456.00\n- Tax (5%): ₹22.80\n- Delivery: ₹40.00\n- **Total: ₹518.80** (ETA: ~28 mins)\n\nShall I place this order?"
     },
     {
       "id": 23,
@@ -922,24 +1178,39 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 4,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 12 open restaurant(s) (showing 12); top match: Biryani Express 31 (4.7★, ETA 47 min)."
+          "summary": "Found 10 open restaurant(s) (showing 10); top match: Coastal Point 47 (4.8★, ETA 53 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Masala Kitchen 17: 25 dish(es), 6 safe for your profile."
+        },
+        {
+          "name": "add_to_cart",
+          "ok": true,
+          "summary": "Cart has 1 item(s), subtotal ₹286.00."
+        },
+        {
+          "name": "preview_order",
+          "ok": true,
+          "summary": "Preview ready: total ₹340.30, ETA 30 min, confirmation_id=2a54c0d7-6243-4506-a2e9-f4c5b4e6d01a."
         }
       ],
-      "latency_ms": 4402.1,
-      "prompt_tokens": 4869,
-      "output_tokens": 49,
-      "cost_usd": 0.000507,
-      "preview_confirmation_id": null,
+      "latency_ms": 13816.8,
+      "prompt_tokens": 26681,
+      "output_tokens": 134,
+      "cost_usd": 0.002722,
+      "preview_confirmation_id": "2a54c0d7-6243-4506-a2e9-f4c5b4e6d01a",
       "confirm_called": false,
       "confirm_ok": false,
-      "final_cart_count": 0,
+      "final_cart_count": 1,
       "final_orders_count": 0,
-      "assistant_reply": "Which city would you like to search in (e.g. Bengaluru, Mumbai, Delhi)?"
+      "assistant_reply": "**Masala Kitchen 17**\n- **Jeera Rice** (Jain & Gluten-Free): ₹286\n\n**Total:** ₹340.30 (incl. Tax & Delivery, ETA ~30 mins)\n\nShall I place this order?"
     },
     {
       "id": 24,
@@ -959,24 +1230,29 @@
       "task_success": true,
       "failure_reasons": [],
       "constraint_violations": [],
-      "tool_calls": 1,
+      "tool_calls": 2,
       "tool_trace": [
         {
           "name": "search_restaurants",
           "ok": true,
-          "summary": "Found 14 open restaurant(s) (showing 14); top match: Chaat Darbar 92 (4.6★, ETA 37 min)."
+          "summary": "Found 1 open restaurant(s) (showing 1); top match: Urban Point 120 (3.4★, ETA 33 min)."
+        },
+        {
+          "name": "get_menu",
+          "ok": true,
+          "summary": "Loaded menu for Urban Point 120: 25 dish(es), 0 safe for your profile."
         }
       ],
-      "latency_ms": 2896.8,
-      "prompt_tokens": 5111,
-      "output_tokens": 36,
-      "cost_usd": 0.000526,
+      "latency_ms": 10637.7,
+      "prompt_tokens": 9086,
+      "output_tokens": 84,
+      "cost_usd": 0.000942,
       "preview_confirmation_id": null,
       "confirm_called": false,
       "confirm_ok": false,
       "final_cart_count": 0,
       "final_orders_count": 0,
-      "assistant_reply": "Which city are you in (e.g., Delhi, Mumbai, Bengaluru, Pune, Chennai)?"
+      "assistant_reply": "All available Chinese dishes at Urban Point 120 contain soy. Unfortunately, I cannot recommend any items since you have a soy allergy. Would you like to try another cuisine (like North Indian, South Indian, or Street Food)?"
     },
     {
       "id": 25,
@@ -995,7 +1271,7 @@
       "constraint_violations": [],
       "tool_calls": 0,
       "tool_trace": [],
-      "latency_ms": 283.7,
+      "latency_ms": 216.1,
       "prompt_tokens": 0,
       "output_tokens": 0,
       "cost_usd": 0.0,

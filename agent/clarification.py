@@ -19,12 +19,12 @@ _VAGUE_REQUEST_RE = re.compile(
 )
 
 _USER_CONFIRM_RE = re.compile(
-    r"\b(confirm|confirmed|yes,?\s*(please\s*)?(place|order|confirm|go ahead|do it)|place\s+(the\s+)?order|go\s+ahead|proceed\s+to\s+order)\b",
+    r"\b(confirm|confirmed|yes,?\s*(please\s*)?(place|order|confirm|go ahead|do it)|haan,?\s*(order\s*karo|confirm(\s*karo)?|kar\s*do|bhej\s*do)|place\s+(the\s+)?order|go\s+ahead|proceed\s+to\s+order)\b",
     re.IGNORECASE,
 )
 
 _NEGATION_RE = re.compile(
-    r"\b(do\s+not|don'?t|never|cancel|wait|hold\s+on|stop|no\b)",
+    r"\b(do\s+not|don'?t|never|cancel|wait|hold\s+on|stop|no\b|nahi\b|mat\b)",
     re.IGNORECASE,
 )
 

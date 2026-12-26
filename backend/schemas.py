@@ -224,6 +224,28 @@ class OrderRead(BaseModel):
     events: list[OrderEventRead] = Field(default_factory=list)
 
 
+class PreferenceDishSummary(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    times_ordered: int
+
+
+class RestaurantPreferenceGroup(BaseModel):
+    restaurant_id: str
+    restaurant_name: str
+    cuisine: str
+    order_count: int
+    last_ordered_at: datetime
+    last_total_paise: int
+    items: list[PreferenceDishSummary]
+
+
+class OrderPreferencesResponse(BaseModel):
+    total_orders_considered: int
+    groups: list[RestaurantPreferenceGroup]
+
+
 class AdvanceOrderRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

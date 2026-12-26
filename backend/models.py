@@ -269,3 +269,57 @@ class OrderEvent(Base):
     )
 
     order: Mapped[Order] = relationship(back_populates="events")
+
+
+class GroupOrder(Base):
+    __tablename__ = "group_orders"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_new_uuid)
+    code: Mapped[str] = mapped_column(String(24), unique=True, index=True, nullable=False)
+    host_user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    restaurant_id: Mapped[str] = mapped_column(
+        String(16), ForeignKey("restaurants.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+
+    host: Mapped[User] = relationship()
+    restaurant: Mapped[Restaurant] = relationship()
+    items: Mapped[list[GroupOrderItem]] = relationship(
+        back_populates="group_order", cascade="all, delete-orphan"
+    )
+
+
+class GroupOrderItem(Base):
+    __tablename__ = "group_order_items"
+    __table_args__ = (
+        CheckConstraint("quantity > 0 AND quantity <= 10", name="ck_group_items_qty_range"),
+        CheckConstraint("unit_price_paise >= 0", name="ck_group_items_price_nonneg"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_new_uuid)
+    group_order_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("group_orders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    participant_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    participant_diet: Mapped[DietEnum] = mapped_column(
+        Enum(DietEnum, name="diet_enum", native_enum=True),
+        nullable=False,
+        default=DietEnum.veg,
+    )
+    participant_allergens: Mapped[list[str]] = mapped_column(StringArray, nullable=False, default=list)
+    dish_id: Mapped[str] = mapped_column(
+        String(16), ForeignKey("dishes.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+
+    group_order: Mapped[GroupOrder] = relationship(back_populates="items")
+    dish: Mapped[Dish] = relationship()

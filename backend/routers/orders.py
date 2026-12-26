@@ -13,6 +13,7 @@ from backend.deps import get_current_user
 from backend.models import User
 from backend.schemas import (
     AdvanceOrderRequest,
+    OrderPreferencesResponse,
     OrderRead,
     PlaceOrderRequest,
     PreviewOrderRead,
@@ -28,6 +29,7 @@ from backend.services.orders import (
     advance_order_status,
     cancel_order,
     get_order,
+    get_order_preferences,
     list_orders,
 )
 
@@ -97,6 +99,15 @@ def read_orders(
     db: Session = Depends(get_db),
 ) -> list[OrderRead]:
     return list_orders(db, current_user)
+
+
+@router.get("/api/orders/preferences", response_model=OrderPreferencesResponse)
+def read_order_preferences(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OrderPreferencesResponse:
+    """Return the authenticated user's last 5 orders grouped by restaurant (G2)."""
+    return get_order_preferences(db, current_user, limit=5)
 
 
 @router.get("/api/orders/stream")

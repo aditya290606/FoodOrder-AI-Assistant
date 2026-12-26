@@ -60,6 +60,16 @@ export function NavBar({ city, diet }: NavBarProps) {
             Order
           </Link>
           <Link
+            href="/orders"
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              pathname === "/orders"
+                ? "bg-emerald-600 text-white shadow-sm"
+                : "text-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            Orders
+          </Link>
+          <Link
             href="/profile"
             className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
               pathname === "/profile"

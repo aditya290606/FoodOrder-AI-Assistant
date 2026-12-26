@@ -96,12 +96,38 @@ export interface PreviewOrderData {
   warnings: string[];
 }
 
+export interface OrderEventRecord {
+  id: string;
+  order_id: string;
+  event_type: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface OrderSnapshotItem {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  unit_price_paise: number;
+  line_total_paise: number;
+  veg_type?: "veg" | "egg" | "nonveg";
+  jain_friendly?: boolean;
+}
+
 export interface OrderRecord {
   id: string;
   restaurant_id: string;
   status: string;
+  delivery_address?: string;
+  subtotal_paise?: number;
+  tax_paise?: number;
+  delivery_fee_paise?: number;
   total_paise: number;
   eta_minutes: number;
+  items_snapshot?: OrderSnapshotItem[];
+  created_at?: string;
+  updated_at?: string;
+  events?: OrderEventRecord[];
 }
 
 export interface PreferenceDishSummary {

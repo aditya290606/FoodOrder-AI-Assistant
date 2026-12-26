@@ -326,6 +326,21 @@ export function mergeGroupIntoCartApi(
   );
 }
 
+export function fetchOrdersApi(token?: string | null): Promise<OrderRecord[]> {
+  return apiFetch<OrderRecord[]>("/api/orders", { method: "GET" }, token);
+}
+
+export function cancelOrderApi(
+  orderId: string,
+  token?: string | null
+): Promise<OrderRecord> {
+  return apiFetch<OrderRecord>(
+    `/api/orders/${encodeURIComponent(orderId)}/cancel`,
+    { method: "POST" },
+    token
+  );
+}
+
 /**
  * This is the ONLY frontend call that places an order.
  * It posts the confirmation_id straight to POST /api/agent/confirm,

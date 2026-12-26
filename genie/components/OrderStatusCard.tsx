@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import { formatRupees } from "@/lib/types";
 
 export interface LiveOrderStatus {
@@ -22,12 +23,31 @@ const LIFECYCLE_STEPS = [
 
 interface OrderStatusCardProps {
   order: LiveOrderStatus;
+  onCancel?: (orderId: string) => Promise<void>;
 }
 
-export function OrderStatusCard({ order }: OrderStatusCardProps) {
+export function OrderStatusCard({ order, onCancel }: OrderStatusCardProps) {
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const normalized = order.status.toLowerCase();
   const isCancelled = normalized === "cancelled";
+  const canCancel = Boolean(
+    onCancel && (normalized === "placed" || normalized === "accepted")
+  );
   const currentIdx = LIFECYCLE_STEPS.findIndex((s) => s.key === normalized);
+
+  async function handleCancelClick() {
+    if (!onCancel || cancelling) return;
+    setCancelling(true);
+    setError(null);
+    try {
+      await onCancel(order.order_id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not cancel order.");
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   return (
     <div
@@ -77,6 +97,31 @@ export function OrderStatusCard({ order }: OrderStatusCardProps) {
           })}
         </ol>
       )}
+
+      {error && (
+        <p role="alert" className="mt-2 text-xs font-medium text-rose-600">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <Link
+          href="/orders"
+          className="text-xs font-semibold text-emerald-700 hover:underline"
+        >
+          View order history →
+        </Link>
+        {canCancel && (
+          <button
+            type="button"
+            disabled={cancelling}
+            onClick={() => void handleCancelClick()}
+            className="rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+          >
+            {cancelling ? "Cancelling..." : "Cancel order"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

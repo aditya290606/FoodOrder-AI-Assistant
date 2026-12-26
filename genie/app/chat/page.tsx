@@ -12,6 +12,7 @@ import { ToolTracePanel } from "@/components/ToolTracePanel";
 import {
   ApiError,
   addToCartApi,
+  cancelOrderApi,
   clearCartApi,
   clearStoredToken,
   confirmOrderDirectly,
@@ -617,6 +618,19 @@ export default function ChatPage() {
     await refreshUsuals(token);
   }
 
+  async function handleCancelLiveOrder(orderId: string) {
+    if (!token) return;
+    const cancelled = await cancelOrderApi(orderId, token);
+    setLiveOrder({
+      order_id: cancelled.id,
+      restaurant_id: cancelled.restaurant_id,
+      status: cancelled.status,
+      eta_minutes: cancelled.eta_minutes,
+      total_paise: cancelled.total_paise,
+    });
+    setOrderNotice(`Order ${cancelled.id.slice(0, 8)} cancelled.`);
+  }
+
   function handleCancelPreview() {
     setPreview(null);
   }
@@ -898,7 +912,12 @@ export default function ChatPage() {
                 />
               )}
 
-              {liveOrder && <OrderStatusCard order={liveOrder} />}
+              {liveOrder && (
+                <OrderStatusCard
+                  order={liveOrder}
+                  onCancel={handleCancelLiveOrder}
+                />
+              )}
 
               {orderNotice && (
                 <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">

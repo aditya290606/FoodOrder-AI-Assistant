@@ -122,12 +122,23 @@ def main() -> None:
         default=DEFAULT_DATA_DIR,
         help="Directory containing restaurants.json and dishes.json.",
     )
+    parser.add_argument(
+        "--if-empty",
+        action="store_true",
+        help="Skip seeding when restaurants and dishes are already populated.",
+    )
     args = parser.parse_args()
 
     db_url = args.database_url or get_settings().database_url
     engine = create_db_engine(db_url)
     session_factory = get_session_factory(engine)
     with session_factory() as session:
+        if args.if_empty:
+            has_rest = session.scalar(select(Restaurant.id).limit(1))
+            has_dish = session.scalar(select(Dish.id).limit(1))
+            if has_rest is not None and has_dish is not None:
+                print("Seed skipped: catalog already populated.")
+                return
         r_count, d_count = seed_database(session, data_dir=args.data_dir)
     print(f"Seed complete: {r_count} restaurants, {d_count} dishes.")
 

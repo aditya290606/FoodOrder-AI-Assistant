@@ -5,7 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from backend import models  # noqa: F401 - register all ORM tables on Base.metadata
 from backend.config import get_settings
-from backend.db import Base
+from backend.db import Base, normalize_database_url
 
 config = context.config
 
@@ -18,8 +18,18 @@ target_metadata = Base.metadata
 def get_database_url() -> str:
     configured = config.get_main_option("sqlalchemy.url")
     if configured:
-        return configured
-    return get_settings().database_url
+        return normalize_database_url(configured)
+    settings = get_settings()
+    url = normalize_database_url(settings.database_url)
+    if (
+        settings.environment.strip().lower() == "production"
+        and "localhost:5432/twiggy_genie" in url
+    ):
+        raise RuntimeError(
+            "DATABASE_URL is not configured for production. Set DATABASE_URL in your "
+            "platform environment variables to your Neon/PostgreSQL connection string."
+        )
+    return url
 
 
 def run_migrations_offline() -> None:
